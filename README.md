@@ -20,7 +20,7 @@
 
 
 > [!IMPORTANT]
-> Scale and chaos evidence is mock-only. The boat adapter is implemented, but it has not been verified against the live boat API in this checkout.
+> Scale and chaos evidence is mock-only. The boat adapter is implemented, but it has not been verified against the live boat API in this checkout. Live execution remains blocked by the test-plan gates.
 
 ## The 5-second story
 
@@ -28,15 +28,15 @@ A broken CI loop requests **96 machines**.
 
 FleetGuard admits only what policy allows, blocks **89 create requests before allocation**, detects abnormal admission velocity, trips the kill switch, contains in-flight rogue workers, and writes the incident into an audit-style event ledger.
 
-The scale incident is deliberately **mock-only**. The real boat path is being built as a tiny, respectful smoke proof: 1–2 small VMs, short TTL, explicit stop, provider-side cleanup verification.
+The scale incident is deliberately **mock-only**. The real boat path is being built as a tiny, respectful smoke proof: one small VM first, short TTL, explicit stop, provider-side cleanup verification.
 
 ## Why this exists
 
 AI agents and CI systems can create compute faster than humans can notice mistakes. boat provides the sandbox primitive; FleetGuard explores the customer-side operating layer around it:
 
 - admission control before allocation,
-- rolling start pacing,
-- global and per-job concurrency caps,
+- rolling create-request pacing,
+- process-local and per-job concurrency caps,
 - TTL lifecycle management,
 - runaway detection,
 - kill-switch containment,
@@ -84,9 +84,9 @@ A narrated walkthrough is in [docs/demo-script.md](docs/demo-script.md).
 flowchart LR
   UI["Browser dashboard<br/>operator controls"]
   API["Next.js API routes<br/>POST /api/action · GET /api/state"]
-  CORE["FleetOrchestrator<br/><br/>admission queue<br/>rolling start quota<br/>global + per-job caps<br/>TTL lifecycle<br/>runaway detector<br/>kill switch<br/>recovery state machine<br/>cost ledger + audit events"]
+  CORE["FleetOrchestrator<br/><br/>admission queue<br/>rolling create-request budget<br/>process-local + per-job caps<br/>TTL lifecycle<br/>runaway detector<br/>kill switch<br/>recovery state machine<br/>cost ledger + audit-style events"]
   MOCK["MockProvider<br/>implemented in-memory<br/>safe scale simulation"]
-  BOAT["boat provider<br/>implemented REST adapter<br/>explicit opt-in wiring"]
+  BOAT["BoatProvider<br/>implemented REST adapter<br/>explicit opt-in wiring"]
   CLOUD["boat cloud sandboxes"]
 
   UI -->|"POST /api/action"| API
@@ -104,14 +104,14 @@ flowchart LR
   class MOCK,BOAT,CLOUD provider;
 ```
 
-The provider boundary is deliberate: fleet policy lives in the orchestrator, while provider-specific create, stop, status, and inventory calls stay behind `SandboxProvider`.
+The provider boundary is deliberate: fleet policy lives in the orchestrator, while provider-specific create, stop, status, and inventory behavior stays behind the provider boundary.
 
 ## What is implemented
 
 | Surface | Current state |
 | --- | --- |
 | Mock fleet simulation | Implemented; safe for scale and chaos rehearsal. |
-| Admission queue | Implemented with global ceiling, per-job caps, rolling starts, and per-tick admission limits. |
+| Admission queue | Implemented with a process-local nonterminal-machine ceiling, per-job caps, rolling create-request budget, and per-tick admission limits. |
 | TTL lifecycle | Implemented and covered by orchestration tests. |
 | Runaway containment | Implemented; abnormal chaos create-request velocity trips a fleet-wide kill switch. |
 | Audit-style event log | Implemented with critical operational events; it is resettable and unattributed, not a tamper-evident audit trail. |
@@ -149,7 +149,7 @@ Cost accrual uses hard-coded demonstration inputs: `small` at $0.018/hour and `d
 
 A real proof is intentionally boring:
 
-- 1–2 small VMs maximum,
+- one small VM first; a second small VM only in the explicitly gated follow-up,
 - short TTL, hard maximum 300 seconds,
 - maximum concurrency 2,
 - explicit stop before relying on TTL,

@@ -28,6 +28,15 @@ async function sendAction(action: FleetAction, operatorToken: string) {
   return (await response.json()) as FleetSnapshot;
 }
 
+function pollDelayFor(snapshot: FleetSnapshot | null, failed: boolean) {
+  if (failed) return 3_000;
+  if (document.visibilityState === "hidden") return 5_000;
+  if (!snapshot) return 500;
+  const activeMachine = snapshot.machines.some((machine) => machine.status === "starting" || machine.status === "stopping");
+  const activeJob = snapshot.jobs.some((job) => job.status === "queued" || job.status === "admitting" || job.status === "running");
+  return activeMachine || activeJob ? 750 : 2_000;
+}
+
 function useAnimatedValue(value: number) {
   const reducedMotion = useReducedMotion();
   const [displayValue, setDisplayValue] = useState(value);
@@ -80,6 +89,7 @@ export function Dashboard() {
   const [operatorToken, setOperatorToken] = useState(() => typeof window === "undefined" ? "" : window.localStorage.getItem("fleetguard.operator-token") ?? "");
   const [showToken, setShowToken] = useState(false);
   const [booted, setBooted] = useState(false);
+  const [pollMs, setPollMs] = useState(500);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setBooted(true), 950);
@@ -91,17 +101,24 @@ export function Dashboard() {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const poll = async () => {
+      let nextPollMs = 500;
       try {
         const response = await fetch("/api/state", { cache: "no-store" });
         if (!response.ok) throw new Error(await responseError(response, "state failed"));
         const data = (await response.json()) as FleetSnapshot;
         if (!active) return;
+        nextPollMs = pollDelayFor(data, false);
         setSnapshot(data);
         setClientError(null);
+        setPollMs(nextPollMs);
       } catch (error) {
-        if (active) setClientError(error instanceof Error ? error.message : "state polling failed");
+        if (active) {
+          nextPollMs = pollDelayFor(null, true);
+          setClientError(error instanceof Error ? error.message : "state polling failed");
+          setPollMs(nextPollMs);
+        }
       } finally {
-        if (active) timer = setTimeout(() => void poll(), 300);
+        if (active) timer = setTimeout(() => void poll(), nextPollMs);
       }
     };
 
@@ -195,7 +212,7 @@ export function Dashboard() {
             <div className="invariant-line">cost and loss avoidance are modelled, not measured</div>
           </div>
           <div className="telemetry-rows" aria-label="live telemetry">
-            <div className="telemetry-row"><span>poll</span><span>300ms · live</span></div>
+            <div className="telemetry-row"><span>poll</span><span>{pollMs}ms · adaptive</span></div>
             <div className="telemetry-row"><span>ledger</span><span>{snapshot.events.length} events · {snapshot.machines.length} machines</span></div>
             <div className="telemetry-row"><span>admission</span><span>{admissionsFrozen ? "frozen · kill switch" : `${snapshot.metrics.startHeadroomMinute}/${snapshot.config.startsPerMinute} starts open`}</span></div>
           </div>

@@ -19,7 +19,7 @@
 </div>
 
 > [!IMPORTANT]
-> Scale and chaos evidence is mock-only. Live boat verification is in progress: one manual smoke reached create and stop-request, but terminal-state and cleanup verification have not yet been captured. Live compatibility is not claimed yet.
+> Scale and chaos evidence is mock-only. A narrow live smoke verified one small boat sandbox through create, stop, terminal `archived` state, and run-label cleanup verification. This does not prove scale, chaos safety, performance, cost efficiency, or production readiness.
 
 ## The incident in one line
 
@@ -52,6 +52,7 @@ Requires Node.js `>=20.9` and npm. Mock mode needs no boat account or credential
 
 ```bash
 npm ci
+npm run boat:sail  # optional pixel-boat terminal intro
 npm run dev
 ```
 
@@ -93,7 +94,7 @@ A narrated walkthrough is in [docs/demo-script.md](docs/demo-script.md).
 | Run-label inventory reconciliation | Implemented; unknown nonterminal boat sandboxes are discovered and stopped. |
 | Durable local recovery | Implemented for one local real-mode process, including in-flight create records and conservative restart recovery. |
 | Real-mode process fencing | Implemented as a same-host instance lock plus production-only real mode. |
-| Live boat smoke evidence | Partial manual progress only; terminal-state and cleanup verification still pending. |
+| Live boat smoke evidence | Verified for one small sandbox lifecycle: create, stop, `archived`, and cleanup confirmation. See [evidence](docs/evidence/2026-12-11-boat-smoke.md). |
 
 ## Architecture
 
@@ -196,8 +197,8 @@ Cost accrual uses hard-coded demonstration inputs: `small` at $0.018/hour and `d
 
 ## Honest limitations
 
-- Live boat compatibility is not claimed until terminal-state and cleanup verification are captured.
-- Scale and chaos evidence remains mock-only even after the one-machine live smoke completes.
+- Live evidence is limited to one small sandbox create/stop/archive/cleanup lifecycle. Scale, chaos, concurrency, performance, and cost behavior remain unverified against live boat infrastructure.
+- Scale and chaos evidence remains mock-only.
 - Real-provider recovery is same-host single-process recovery, not distributed coordination.
 - Boat create retries use stable provider idempotency keys, but FleetGuard does not claim end-to-end exactly-once infrastructure.
 - `GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata.

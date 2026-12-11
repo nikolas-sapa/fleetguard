@@ -1,6 +1,6 @@
 # Real boat integration test plan
 
-Status: blocked, not ready for live execution. A real `SandboxProvider` adapter exists in `lib/fleet/boat-provider.ts`, and the control plane now has read-only preflight, explicit teardown, unique-run labels, cleanup verification, single-operator token enforcement, continuous run-label inventory reconciliation, and single-process durable recovery for jobs, machines, cleanup obligations, and in-flight create/idempotency records. It still has not been exercised against the live boat API in this checkout. Do not use real credentials through the orchestrator until the create-cancellation strategy, human review, and contract-test gates in this plan are closed.
+Status: narrow CLI smoke evidence collected on 2026-12-11. The adapter completed one small authenticated lifecycle: inventory preflight, create, stop request, terminal `archived` state, and run-label cleanup verification. Evidence is recorded in `docs/evidence/2026-12-11-boat-smoke.md`. This is not scale, chaos, concurrency, performance, cost, or production-readiness evidence. Broader real-provider orchestrator use remains gated pending human review and the remaining contract/safety gates in this plan.
 
 The application remains mock-only by default. Real mode requires explicit `FLEET_PROVIDER=boat`, `BOAT_API_KEY`, `FLEET_OPERATOR_TOKEN`, and a fresh explicit `FLEET_RUN_ID`. In real mode FleetGuard applies tighter trial-safe policy constants: maximum 2 concurrent machines, 2 starts per minute, per-job cap 2, and chaos simulation refusal.
 

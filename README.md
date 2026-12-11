@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/fleetguard-hero.svg" alt="Illustrated FleetGuard incident replay showing a pixel sailboat, mock machine demand, admission blocking, and kill-switch containment." width="100%" />
+  <img src="docs/assets/fleetguard-hero.png" alt="Illustrated FleetGuard incident replay showing a pixel sailboat, mock machine demand, admission blocking, and kill-switch containment." width="100%" />
   <p><em>Illustrated mock incident replay. Operational proof comes from the dashboard state, tests, and evidence rules.</em></p>
 
   <h1>FleetGuard</h1>

@@ -77,6 +77,7 @@ export class FleetOrchestrator {
   private ttlCompletionsTotal = 0;
   private generation = 0;
   private resetCleanupActive = false;
+  private resetCleanupIds = new Set<string>();
   private teardownActive = false;
   private stopRequestedAt = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
@@ -215,14 +216,15 @@ export class FleetOrchestrator {
     let providerCleanupRequired = false;
     for (const machine of this.machines.values()) {
       if (machine.status === "stopped" || machine.status === "failed") continue;
-      machine.stopReason = "reset";
       if (machine.status !== "stopping") {
         machine.status = "stopping";
+        machine.stopReason = "reset";
         machine.updatedAt = Date.now();
+        this.sendStop(machine);
       }
-      this.sendStop(machine);
       if (this.provider.status) providerCleanupRequired = true;
     }
+    this.resetCleanupIds = new Set(this.machines.keys());
 
     if (!providerCleanupRequired) {
       this.machines.clear();
@@ -463,8 +465,10 @@ export class FleetOrchestrator {
     if (!inventoryProvider.listRunSandboxes) return;
     this.inventoryPollAt = now + 30_000;
     this.inventoryInFlight = true;
+    const generation = this.generation;
     void inventoryProvider.listRunSandboxes()
       .then((sandboxes) => {
+        if (generation !== this.generation) return;
         for (const sandbox of sandboxes) {
           const state = sandbox.state.toLowerCase();
           if (state === "archived" || state === "cancelled") continue;
@@ -473,6 +477,7 @@ export class FleetOrchestrator {
           const labeledJobId = labels["fleetguard.job-id"];
           const labeledSequence = Number(labels["fleetguard.sequence"]);
           const attemptKey = labeledJobId && Number.isInteger(labeledSequence) ? `${labeledJobId}:${labeledSequence}` : undefined;
+          if (attemptKey && this.inFlightCreates.has(attemptKey)) continue;
           const recoveredCreate = attemptKey ? this.unknownCreateOutcomes.get(attemptKey) : undefined;
           const recoveredJob = labeledJobId ? this.jobs.get(labeledJobId) : undefined;
           if (attemptKey) this.unknownCreateOutcomes.delete(attemptKey);
@@ -512,6 +517,10 @@ export class FleetOrchestrator {
     if (stopStatus === "failed" && machine.status === "stopping" && now - (this.stopRequestedAt.get(machine.id) ?? 0) >= 8_000) {
       this.emit("critical", "machine.stop_operation_failed", `${machine.id}: provider stop operation failed, retrying with force because the operation is already failed.`);
       this.sendStop(machine, true);
+    }
+    if (state === "provisioning" || state === "provisioned" || state === "cloning") {
+      if (machine.status === "stopping") this.retryStopIfStillLive(machine, state, now);
+      return;
     }
     if (state === "ready" || state === "idle" || state === "running") {
       if (machine.status === "starting") {
@@ -584,10 +593,17 @@ export class FleetOrchestrator {
 
   private maybeFinishResetCleanup() {
     if (!this.resetCleanupActive) return;
-    if ([...this.machines.values()].some((machine) => machine.status !== "stopped" && machine.status !== "failed")) return;
-    this.machines.clear();
-    this.stopRequestedAt.clear();
-    this.statusPolls.clear();
+    const pending = [...this.resetCleanupIds].some((id) => {
+      const machine = this.machines.get(id);
+      return machine !== undefined && machine.status !== "stopped" && machine.status !== "failed";
+    });
+    if (pending) return;
+    for (const id of this.resetCleanupIds) {
+      this.machines.delete(id);
+      this.stopRequestedAt.delete(id);
+      this.statusPolls.delete(id);
+    }
+    this.resetCleanupIds.clear();
     this.resetCleanupActive = false;
     this.emit("success", "fleet.reset_cleanup_complete", "Provider cleanup confirmed. Reset machine ledger cleared.");
   }
@@ -729,6 +745,7 @@ export class FleetOrchestrator {
         };
         if (this.provider.status) {
           this.machines.set(machine.id, machine);
+          this.resetCleanupIds.add(machine.id);
           this.resetCleanupActive = true;
         }
         this.sendStop(machine);
@@ -750,8 +767,17 @@ export class FleetOrchestrator {
         runtimeSeconds: 0,
         costAccrued: 0,
         rogue: request.rogue,
-        stopReason: containedInFlight ? (this.killTripped ? "kill_switch" : "budget") : undefined,
+        stopReason: containedInFlight ? (this.killTripped || job.status === "killed" ? "kill_switch" : this.teardownActive ? "reset" : "budget") : undefined,
       };
+      const reconciled = this.machines.get(created.externalId);
+      if (reconciled && reconciled.status === "stopping") {
+        job.launchedMachines += 1;
+        job.updatedAt = now;
+        this.retryNotBefore.delete(job.id);
+        this.createAttempts.delete(attemptKey);
+        this.emit("warn", "machine.reconcile_collision", `${created.externalId}: create completed after inventory reconciliation already contained this allocation; stop remains authoritative.`);
+        return;
+      }
       this.machines.set(machine.id, machine);
       job.launchedMachines += 1;
       job.updatedAt = now;
@@ -840,7 +866,7 @@ export class FleetOrchestrator {
   }
 
   private requestStop(machine: Machine, reason: NonNullable<Machine["stopReason"]>, message?: string, type = "machine.stop_requested", level: FleetEvent["level"] = "info") {
-    if (machine.status === "stopped" || machine.status === "stopping") return false;
+    if (machine.status === "stopped" || machine.status === "stopping" || machine.status === "failed") return false;
     machine.status = "stopping";
     machine.stopReason = reason;
     machine.updatedAt = Date.now();

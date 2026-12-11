@@ -301,3 +301,64 @@ test("real-provider policy refuses invalid ttl before allocation", async (t) => 
   assert.equal(provider.createRequests.length, 0);
   assert.ok(fleet.snapshot().events.some((event) => event.type === "machine.create_policy_refused"));
 });
+
+test("reset cleanup keeps post-reset machine evidence when pre-reset cleanup finishes", async (t) => {
+  const fleet = createFastFleet();
+  t.after(() => fleet.stop());
+  fleet.start();
+  fleet.submitJob({
+    key: "pre-reset-job",
+    userId: "test-user",
+    kind: "normal",
+    requestedMachines: 1,
+    maxConcurrency: 1,
+    costBudget: 1,
+    ttlSeconds: 600,
+    note: "pre-reset machine",
+  });
+
+  await waitFor(() => fleet.snapshot().metrics.activeMachines === 1, "pre-reset worker was not admitted");
+  const preResetMachineId = fleet.snapshot().machines[0]?.id;
+  assert.ok(preResetMachineId);
+
+  fleet.reset();
+  fleet.submitJob({
+    key: "post-reset-job",
+    userId: "test-user",
+    kind: "normal",
+    requestedMachines: 1,
+    maxConcurrency: 1,
+    costBudget: 1,
+    ttlSeconds: 600,
+    note: "post-reset machine",
+  });
+
+  await waitFor(() => fleet.snapshot().machines.some((machine) => machine.jobId !== undefined && machine.id !== preResetMachineId), "post-reset worker was not admitted");
+  await waitFor(() => !fleet.snapshot().machines.some((machine) => machine.id === preResetMachineId), "pre-reset machine did not finish cleanup");
+
+  const surviving = fleet.snapshot().machines;
+  assert.equal(surviving.length, 1);
+  assert.notEqual(surviving[0]?.id, preResetMachineId);
+});
+
+test("reset preserves the original stop reason for machines already stopping", async (t) => {
+  const fleet = createFastFleet();
+  t.after(() => fleet.stop());
+  fleet.start();
+  fleet.submitJob({
+    key: "ttl-then-reset-job",
+    userId: "test-user",
+    kind: "normal",
+    requestedMachines: 1,
+    maxConcurrency: 1,
+    costBudget: 1,
+    ttlSeconds: 1,
+    note: "ttl stop reason test",
+  });
+
+  await waitFor(() => fleet.snapshot().machines[0]?.status === "stopping", "worker did not enter stopping after ttl");
+  fleet.reset();
+
+  const machine = fleet.snapshot().machines[0];
+  assert.equal(machine?.stopReason, "ttl");
+});

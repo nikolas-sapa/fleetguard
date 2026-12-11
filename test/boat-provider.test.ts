@@ -11,6 +11,7 @@ function machineRequest(): CreateMachineRequest {
     ttlSeconds: 120,
     rogue: false,
     idempotencyKey: "job_test:1",
+    sequence: 1,
   };
 }
 
@@ -43,6 +44,7 @@ test("boat create sends documented sandbox request shape", async () => {
       "fleetguard.job-id": "job_test",
       "fleetguard.user-id": "test-user",
       "fleetguard.rogue": "false",
+      "fleetguard.sequence": "1",
     },
   });
 });
@@ -113,6 +115,7 @@ test("boat list follows cursor pagination and sends repeated label filters", asy
   assert.equal(sandboxes.length, 2);
   assert.equal(urls.length, 2);
   assert.match(urls[0] ?? "", /label=fleetguard\.run-id%3Drun-test-123/);
+  assert.match(urls[0] ?? "", /include=labels/);
   assert.match(urls[1] ?? "", /cursor=cursor-2/);
 });
 

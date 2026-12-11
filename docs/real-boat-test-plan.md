@@ -1,16 +1,40 @@
-# Real Boat Integration Test Plan
+# Real boat integration test plan
 
-Status: blocked, not ready for live execution. A real `SandboxProvider` adapter exists in `lib/fleet/boat-provider.ts`, and the control plane now has read-only preflight, explicit teardown, unique-run labels, cleanup verification, and single-operator token enforcement. It still has not been exercised against the live Boat API in this checkout. Do not use real credentials through the orchestrator until cancellation/persistence/restart recovery, durable job/idempotency recovery, human review, and contract-test gates in this plan are closed.
+Status: blocked, not ready for live execution. A real `SandboxProvider` adapter exists in `lib/fleet/boat-provider.ts`, and the control plane now has read-only preflight, explicit teardown, unique-run labels, cleanup verification, single-operator token enforcement, continuous run-label inventory reconciliation, and single-process durable recovery for jobs, machines, cleanup obligations, and in-flight create/idempotency records. It still has not been exercised against the live boat API in this checkout. Do not use real credentials through the orchestrator until the create-cancellation strategy, human review, and contract-test gates in this plan are closed.
 
 The application remains mock-only by default. Real mode requires explicit `FLEET_PROVIDER=boat`, `BOAT_API_KEY`, `FLEET_OPERATOR_TOKEN`, and a fresh explicit `FLEET_RUN_ID`. In real mode FleetGuard applies tighter trial-safe policy constants: maximum 2 concurrent machines, 2 starts per minute, per-job cap 2, and chaos simulation refusal.
 
 This is a minimal integration proof. It is not a scale test, load test, quota probe, performance benchmark, or production readiness assessment.
 
+
+## Live-execution blockers
+
+Live execution remains blocked until every gate below is explicitly closed and recorded:
+
+1. **Create-cancellation strategy:** either a documented provider cancellation mechanism exists, or a human reviewer formally accepts containment-through-inventory as the compensating control for creates that cannot be cancelled.
+2. **Human review:** a human reviews the adapter, orchestrator recovery path, token boundary, loopback binding, and cleanup runbook before credentials are used.
+3. **Contract-test gates:** mocked contract coverage is reviewed for create, stop, status, list pagination, labels, malformed responses, retry classification, timeout behavior, authentication failure, and permission failure.
+4. **Restart recovery:** automated recovery tests must pass in the exact commit under test.
+5. **Loopback operation:** the app must run through the packaged loopback-bound `start` script, with exactly one real-mode process using the recovery file.
+
+Current shipped behavior can submit exactly one small smoke worker with a 120-second TTL through the `normal` action. The optional two-machine concurrency check and an identical mock rehearsal sequence are not yet executable through the shipped UI/API without an additional smoke harness. Treat those sections as future gated procedures, not currently available commands.
+
+Official contract references to review before execution:
+
+- API overview: <https://docs.boat.dev/api/v1>
+- OpenAPI document: <https://docs.boat.dev/openapi/boat-v1.yaml>
+- Create sandbox: <https://docs.boat.dev/api/reference/sandboxes/create-sandbox>
+- List sandboxes: <https://docs.boat.dev/api/reference/sandboxes/list-sandboxes>
+- Get sandbox: <https://docs.boat.dev/api/reference/sandboxes/get-sandbox>
+- Stop sandbox: <https://docs.boat.dev/api/reference/sandboxes/stop-and-archive-sandbox>
+- Usage: <https://docs.boat.dev/api/reference/sandboxes/get-sandbox-usage>
+- Pricing: <https://docs.boat.dev/pricing>
+
 ## Objective
 
 Prove only the narrow adapter path:
 
-1. Authenticate with Boat through the adapter.
+1. Authenticate with boat through the adapter.
 2. Create one small VM with a short TTL.
 3. Observe provider and FleetGuard lifecycle state.
 4. Stop the VM explicitly.
@@ -32,7 +56,7 @@ No other claims are in scope.
 | Evidence | Capture before, during, and after state. Redact secrets and account identifiers. |
 | Cost | Record only directly observed provider cost or runtime data if available. Do not extrapolate. |
 
-If any guardrail cannot be enforced, do not run the test. The TTL and concurrency values here are FleetGuard test constraints, not Boat recommendations.
+If any guardrail cannot be enforced, do not run the test. The TTL and concurrency values here are FleetGuard test constraints, not boat recommendations.
 
 ## Preconditions
 
@@ -47,15 +71,19 @@ Complete every item before creating any real machine.
 - [ ] Rolling starts are limited to no more than 2 per minute for this test.
 - [ ] TTL is set explicitly on every create request.
 - [ ] Test machine naming or tagging includes a unique run identifier.
-- [ ] Boat API endpoints and request shapes are taken from official Boat documentation or SDK references. Do not guess endpoints.
+- [ ] boat API endpoints and request shapes are taken from official boat documentation or SDK references. Do not guess endpoints.
 - [ ] `BOAT_API_KEY` is present in the local environment. Record only that the variable exists, never its value.
 - [ ] `BOAT_API_BASE` is either unset or intentionally set. Record only whether it is set, never sensitive endpoint details if they are private.
-- [ ] Credentials are dedicated test credentials with the least privilege Boat supports.
-- [ ] Operator knows how to stop or delete a machine through Boat independently of FleetGuard.
+- [ ] Credentials are dedicated test credentials with the least privilege boat supports.
+- [ ] Operator knows how to stop or delete a machine through boat independently of FleetGuard.
 - [ ] Operator has provider console or API access for cleanup verification.
 - [ ] A human-approved cost ceiling has been written into the local test notes.
 - [ ] A rollback owner and test timestamp are recorded.
 - [ ] Mock-provider rehearsal of the same sequence has passed immediately before the real test.
+- [ ] Real mode runs under production `next start`, not hot-reloading `next dev`.
+- [ ] Exactly one FleetGuard real-mode process uses `.fleetguard/recovery.json`.
+- [ ] The same explicit `FLEET_RUN_ID` remains unchanged until `verify_cleanup` passes.
+- [ ] The operator has reviewed the documented absence of create cancellation and accepts containment-through-inventory as the compensating control.
 
 ## Evidence packet setup
 
@@ -84,7 +112,7 @@ git rev-parse HEAD
 node --version
 npm --version
 date -u
-env | awk -F= '/^BOAT_/ { print $1 }'
+env | awk -F= '/^(BOAT|FLEET)_/ { print $1 }'
 ```
 
 Record the adapter version or commit, the configured TTL, machine size, maximum concurrency, and the unique test run identifier.
@@ -99,7 +127,7 @@ mkdir -p "$EVIDENCE_DIR"
   node --version
   npm --version
   date -u
-  env | awk -F= '/^BOAT_/ { print $1 }'
+  env | awk -F= '/^(BOAT|FLEET)_/ { print $1 }'
 } > "$EVIDENCE_DIR/00-context.txt"
 curl -sS http://localhost:3000/api/state > "$EVIDENCE_DIR/03-fleetguard-state-before.json"
 ```
@@ -108,7 +136,7 @@ Use the same evidence directory for every subsequent file. Redact before sharing
 
 ## Test 0: preflight, no machine creation
 
-Purpose: prove the adapter can authenticate or read provider state without allocating resources. If Boat does not support a read-only authentication or list operation, mark this as unavailable and continue only after explicit operator approval.
+Purpose: prove the adapter can authenticate or read provider state without allocating resources. If boat does not support a read-only authentication or list operation, mark this as unavailable and continue only after explicit operator approval.
 
 Checklist:
 
@@ -141,7 +169,7 @@ Exact sequence:
 8. Record elapsed create time as an observation for this single run only. Do not generalize it.
 9. Explicitly call stop through FleetGuard or the adapter.
 10. Capture the stop request result.
-11. Poll provider state until the machine is stopped, deleted, or absent according to Boat semantics.
+11. Poll provider state until the machine is stopped, deleted, or absent according to boat semantics.
 12. Confirm the machine no longer appears as active in the provider-side list or status view.
 13. Capture final `/api/state` output.
 14. Record UTC end time and total runtime.
@@ -184,7 +212,7 @@ Pass criteria:
 - Provider-side cleanup was confirmed for both.
 - No additional machine appeared during or after the stop transitions.
 
-If the goal is to prove blocking behavior under excess demand, keep that evidence in the mock demo. Do not use real Boat resources for burst or over-request validation.
+If the goal is to prove blocking behavior under excess demand, keep that evidence in the mock demo. Do not use real boat resources for burst or over-request validation.
 
 ## Abort criteria
 
@@ -206,22 +234,23 @@ Stop immediately and move to cleanup if any condition occurs:
 Cleanup is part of the test. A test is not complete, and cannot be marked passed, until this sequence finishes.
 
 1. Stop the test input or admission path so no new create calls can be issued.
-2. Build the machine inventory from the evidence packet: every provider machine ID created during the run. Use one row per machine and do not proceed with missing fields.
+2. Do not use `reset` until evidence capture is complete; reset clears local jobs, events, and counters even though provider-backed machines may remain visible.
+3. Build the machine inventory from the evidence packet: every provider machine ID created during the run. Use one row per machine and do not proceed with missing fields.
 
    | machine ID | create confirmed UTC | stop requested UTC | terminal provider state | zero-active verified UTC |
    | --- | --- | --- | --- | --- |
 
-3. Explicitly call stop for each machine ID.
-4. Record each stop response or error.
-5. Poll provider state for each machine ID until it is stopped, deleted, or absent according to Boat semantics.
-6. Run a provider-side list or status query filtered by the unique test run identifier.
-7. Confirm zero active test machines remain.
-8. If tagging or filtering is unavailable, inspect the full provider machine list manually and record why the result is trustworthy.
-9. Capture final provider evidence in `07-provider-state-after-cleanup.txt`.
-10. Capture final FleetGuard `/api/state` in `05-fleetguard-state-after.json`.
-11. Remove local credential material from the shell or local environment after evidence capture.
-12. Revoke or rotate the dedicated test credential if it is no longer needed.
-13. Write `09-cleanup-attestation.txt` with:
+4. Explicitly call stop for each machine ID.
+5. Record each stop response or error.
+6. Poll provider state for each machine ID until it is stopped, deleted, or absent according to boat semantics.
+7. Run a provider-side list or status query filtered by the unique test run identifier.
+8. Confirm zero active test machines remain.
+9. If tagging or filtering is unavailable, inspect the full provider machine list manually and record why the result is trustworthy.
+10. Capture final provider evidence in `07-provider-state-after-cleanup.txt`.
+11. Capture final FleetGuard `/api/state` in `05-fleetguard-state-after.json`.
+12. Remove local credential material from the shell or local environment after evidence capture.
+13. Revoke or rotate the dedicated test credential if it is no longer needed.
+14. Write `09-cleanup-attestation.txt` with:
     - operator name or initials,
     - UTC completion time,
     - machine IDs created,
@@ -251,13 +280,13 @@ Required:
 Optional:
 
 - Provider console screenshots with account identifiers redacted.
-- Directly observed runtime or cost shown by Boat for the specific run.
+- Directly observed runtime or cost shown by boat for the specific run.
 - Adapter request and response logs with secrets removed.
 
 Evidence language rules:
 
-- Say “observed in this smoke test,” not “Boat performs at.”
-- Say “mock-modeled cost,” not “Boat cost,” when referring to the demo ledger.
+- Say “observed in this smoke test,” not “boat performs at.”
+- Say “mock-modeled cost,” not “boat cost,” when referring to the demo ledger.
 - Do not annualize, extrapolate, or compare cost from a two-machine smoke test.
 - Do not claim production readiness from this test.
 
@@ -287,4 +316,4 @@ Exceptions:
 Evidence location:
 ```
 
-A pass means only this: the reviewed adapter completed a minimal authenticated lifecycle for at most two short-lived machines of the approved size, and cleanup was verified. It does not imply scale, cost efficiency, production readiness, or Boat endorsement.
+A pass means only this: the reviewed adapter completed a minimal authenticated lifecycle for at most two short-lived machines of the approved size, and cleanup was verified. It does not imply scale, cost efficiency, production readiness, or boat endorsement.

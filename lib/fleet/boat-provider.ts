@@ -171,6 +171,7 @@ function requestLabels(request: CreateMachineRequest, runId: string | undefined)
     "fleetguard.job-id": request.jobId,
     "fleetguard.user-id": request.userId,
     "fleetguard.rogue": request.rogue ? "true" : "false",
+    "fleetguard.sequence": String(request.sequence),
     ...(runId ? { "fleetguard.run-id": runId } : {}),
   };
 
@@ -291,7 +292,7 @@ export class BoatProvider implements SandboxProvider {
     let cursor: string | undefined;
 
     for (let page = 0; page < maxPages; page += 1) {
-      const query = new URLSearchParams({ limit: String(boundedLimit) });
+      const query = new URLSearchParams({ limit: String(boundedLimit), include: "labels" });
       if (cursor) query.set("cursor", cursor);
       for (const [key, value] of Object.entries(options.labels ?? {})) {
         query.append("label", `${key}=${value}`);

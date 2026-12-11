@@ -1,4 +1,5 @@
 import type { CreateMachineRequest, FleetConfig, FleetEvent, FleetSnapshot, Job, Machine, SandboxProvider } from "./types";
+import type { FleetPersistedState, FleetPersistenceAdapter, InFlightCreateRecord } from "./persistence";
 
 const TICK_SECONDS = 0.2;
 
@@ -60,6 +61,8 @@ export class FleetOrchestrator {
   private createAttempts = new Map<string, number>();
   private statusPolls = new Map<string, number>();
   private statusInFlight = new Set<string>();
+  private inFlightCreates = new Map<string, InFlightCreateRecord>();
+  private unknownCreateOutcomes = new Map<string, InFlightCreateRecord>();
   private inventoryPollAt = 0;
   private inventoryInFlight = false;
   private killTripped = false;
@@ -77,18 +80,122 @@ export class FleetOrchestrator {
   private teardownActive = false;
   private stopRequestedAt = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
+  private restoredAt: number | null = null;
+  private persistenceDirty = false;
+  private persistenceFailed = false;
+  private lastPersistedAt = 0;
 
   private config: FleetConfig;
 
   constructor(
     private provider: SandboxProvider,
     config: Partial<FleetConfig> = {},
+    private persistence?: FleetPersistenceAdapter,
   ) {
     this.config = { ...DEFAULT_CONFIG, ...config };
+    const persisted = this.persistence?.load();
+    if (persisted) this.restore(persisted);
+  }
+
+
+  private restore(state: FleetPersistedState) {
+    const now = Date.now();
+    this.generation = state.generation;
+    this.jobs = new Map(state.jobs.map((job) => [job.id, { ...job }]));
+    this.machines = new Map(state.machines.map((machine) => [machine.id, { ...machine }]));
+    this.events = state.events.slice(0, 120);
+    this.startTimes = state.startTimes.filter((ts) => now - ts < 60_000);
+    this.retryNotBefore = new Map(state.retryNotBefore);
+    this.createAttempts = new Map(state.createAttempts);
+    this.stopRequestedAt = new Map(state.stopRequestedAt);
+    this.killTripped = state.killSwitch.tripped;
+    this.killReason = state.killSwitch.reason;
+    this.killTrippedAt = state.killSwitch.trippedAt;
+    this.blockedBeforeAdmissionTotal = state.counters.blockedBeforeAdmissionTotal;
+    this.containmentRequestedTotal = state.counters.containmentRequestedTotal;
+    this.createAttemptsTotal = state.counters.createAttemptsTotal;
+    this.providerAllocationsTotal = state.counters.providerAllocationsTotal;
+    this.stopRequestsTotal = state.counters.stopRequestsTotal;
+    this.stopConfirmationsTotal = state.counters.stopConfirmationsTotal;
+    this.ttlCompletionsTotal = state.counters.ttlCompletionsTotal;
+    this.resetCleanupActive = state.resetCleanupActive;
+
+    for (const record of state.inFlightCreates) {
+      this.unknownCreateOutcomes.set(record.attemptKey, record);
+    }
+
+    for (const job of this.jobs.values()) {
+      const terminal = job.status === "completed" || job.status === "failed" || job.status === "blocked" || job.status === "killed";
+      if (!terminal && job.launchedMachines < job.requestedMachines) {
+        job.status = "failed";
+        job.updatedAt = now;
+      }
+    }
+
+    const hasOpenWork = state.inFlightCreates.length > 0
+      || [...this.machines.values()].some((machine) => machine.status !== "stopped" && machine.status !== "failed")
+      || [...this.jobs.values()].some((job) => job.status === "queued" || job.status === "admitting" || job.status === "running");
+    this.teardownActive = state.teardownActive || hasOpenWork;
+    this.restoredAt = now;
+    this.emit("warn", "fleet.recovery_restored", `Durable recovery restored ${state.jobs.length} jobs and ${state.machines.length} machines. Admissions remain frozen while recovery state is reconciled.`);
+    if (state.inFlightCreates.length > 0) {
+      this.emit("critical", "machine.create_outcome_unknown", `${state.inFlightCreates.length} persisted create operation(s) were in flight during interruption. Run inventory reconciliation will contain any matching allocation.`);
+    }
+    this.inventoryPollAt = 0;
+    this.persistenceDirty = true;
+    this.persistState(true);
+  }
+
+  private persistState(force = false) {
+    if (!this.persistence) return;
+    const now = Date.now();
+    if (!force && (!this.persistenceDirty || now - this.lastPersistedAt < 500)) return;
+    try {
+      this.persistence.save({
+        version: 1,
+        savedAt: now,
+        generation: this.generation,
+        jobs: [...this.jobs.values()],
+        machines: [...this.machines.values()],
+        events: this.events,
+        startTimes: this.startTimes,
+        retryNotBefore: [...this.retryNotBefore.entries()],
+        createAttempts: [...this.createAttempts.entries()],
+        stopRequestedAt: [...this.stopRequestedAt.entries()],
+        inFlightCreates: [...this.inFlightCreates.values(), ...this.unknownCreateOutcomes.values()],
+        killSwitch: {
+          tripped: this.killTripped,
+          reason: this.killReason,
+          trippedAt: this.killTrippedAt,
+        },
+        counters: {
+          blockedBeforeAdmissionTotal: this.blockedBeforeAdmissionTotal,
+          containmentRequestedTotal: this.containmentRequestedTotal,
+          createAttemptsTotal: this.createAttemptsTotal,
+          providerAllocationsTotal: this.providerAllocationsTotal,
+          stopRequestsTotal: this.stopRequestsTotal,
+          stopConfirmationsTotal: this.stopConfirmationsTotal,
+          ttlCompletionsTotal: this.ttlCompletionsTotal,
+        },
+        resetCleanupActive: this.resetCleanupActive,
+        teardownActive: this.teardownActive,
+      });
+      this.persistenceDirty = false;
+      this.lastPersistedAt = now;
+    } catch (error) {
+      if (!this.persistenceFailed) {
+        this.persistenceFailed = true;
+        this.emit("critical", "fleet.persistence_failed", `Durable recovery write failed: ${error instanceof Error ? error.message : "unknown error"}.`);
+      }
+    }
   }
 
   providerForSafetyChecks(): SandboxProvider {
     return this.provider;
+  }
+
+  wasRestored() {
+    return this.restoredAt !== null;
   }
 
   start() {
@@ -147,11 +254,13 @@ export class FleetOrchestrator {
         ? "Fleet ledger reset. Stopping machines remain visible until provider terminal state is confirmed."
         : "Fleet state reset. Audit ledger started.",
     );
+    this.persistState(true);
   }
 
   teardown() {
     if (this.teardownActive) {
       this.emit("info", "fleet.teardown_already_active", "Teardown is already active; existing stop operations remain visible.");
+      this.persistState(true);
       return;
     }
     this.teardownActive = true;
@@ -172,6 +281,7 @@ export class FleetOrchestrator {
       }
     }
     this.emit("critical", "fleet.teardown", `Explicit teardown started: ${stops} machines stopping, all further admissions refused until reset.`);
+    this.persistState(true);
   }
 
   submitNormalFleet() {
@@ -184,7 +294,7 @@ export class FleetOrchestrator {
       return;
     }
     const specs = this.provider.kind === "boat"
-      ? [{ name: "boat smoke", count: 1, ttlSeconds: 300 }]
+      ? [{ name: "boat smoke", count: 1, ttlSeconds: 120 }]
       : [
           { name: "ci lint", count: 1, ttlSeconds: 14 },
           { name: "ci unit", count: 2, ttlSeconds: 14 },
@@ -284,6 +394,7 @@ export class FleetOrchestrator {
     this.reconcileJobs(now);
     this.admitJobs(now);
     this.detectRunaway(now);
+    this.persistState();
   }
 
   private transitionMachines(now: number) {
@@ -347,7 +458,7 @@ export class FleetOrchestrator {
   private reconcileProviderInventory(now: number) {
     if (now < this.inventoryPollAt || this.inventoryInFlight || this.provider.kind !== "boat") return;
     const inventoryProvider = this.provider as SandboxProvider & {
-      listRunSandboxes?: () => Promise<{ id: string; state: string }[]>;
+      listRunSandboxes?: () => Promise<{ id: string; state: string; labels?: Record<string, string> }[]>;
     };
     if (!inventoryProvider.listRunSandboxes) return;
     this.inventoryPollAt = now + 30_000;
@@ -358,24 +469,34 @@ export class FleetOrchestrator {
           const state = sandbox.state.toLowerCase();
           if (state === "archived" || state === "cancelled") continue;
           if (this.machines.has(sandbox.id)) continue;
+          const labels = sandbox.labels ?? {};
+          const labeledJobId = labels["fleetguard.job-id"];
+          const labeledSequence = Number(labels["fleetguard.sequence"]);
+          const attemptKey = labeledJobId && Number.isInteger(labeledSequence) ? `${labeledJobId}:${labeledSequence}` : undefined;
+          const recoveredCreate = attemptKey ? this.unknownCreateOutcomes.get(attemptKey) : undefined;
+          const recoveredJob = labeledJobId ? this.jobs.get(labeledJobId) : undefined;
+          if (attemptKey) this.unknownCreateOutcomes.delete(attemptKey);
           const machine: Machine = {
             id: sandbox.id,
-            jobId: "provider-inventory",
-            userId: "unknown",
+            jobId: recoveredJob?.id ?? "provider-inventory",
+            userId: recoveredJob?.userId ?? "unknown",
             provider: this.provider.kind,
             size: "small",
             status: "stopping",
             createdAt: now,
             updatedAt: now,
-            ttlSeconds: 0,
+            ttlSeconds: recoveredJob?.ttlSeconds ?? 0,
             runtimeSeconds: 0,
             costAccrued: 0,
-            rogue: false,
+            rogue: recoveredJob?.kind === "chaos",
             stopReason: "provider",
           };
           this.machines.set(machine.id, machine);
           this.sendStop(machine);
           this.emit("critical", "machine.inventory_orphan", `${machine.id}: provider inventory found a run-labeled sandbox absent from local state; stop requested.`);
+          if (recoveredCreate) {
+            this.emit("warn", "machine.recovery_outcome_identified", `${machine.id}: allocation matches persisted in-flight create ${recoveredCreate.idempotencyKey}; cleanup is authoritative.`);
+          }
         }
       })
       .catch((error) => {
@@ -522,6 +643,7 @@ export class FleetOrchestrator {
       ttlSeconds: job.ttlSeconds,
       rogue: job.kind === "chaos",
       idempotencyKey: `${job.id}:${sequence}`,
+      sequence,
     };
 
     if (this.provider.kind === "boat") {
@@ -543,92 +665,108 @@ export class FleetOrchestrator {
       }
     }
 
+    this.inFlightCreates.set(attemptKey, {
+      attemptKey,
+      jobId: job.id,
+      sequence,
+      idempotencyKey: request.idempotencyKey,
+      startedAt: Date.now(),
+    });
+    this.persistenceDirty = true;
+    this.persistState(true);
+
     let created: { externalId: string };
     try {
-      created = await this.provider.create(request);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "unknown error";
-      if (generation !== this.generation) {
-        if (this.provider.status) {
-          this.emit("critical", "machine.create_outcome_unknown", `${job.key}: pre-reset create failed or timed out without an external id. Provider inventory reconciliation is required to exclude an orphan allocation.`);
+      try {
+        created = await this.provider.create(request);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "unknown error";
+        if (generation !== this.generation) {
+          if (this.provider.status) {
+            this.emit("critical", "machine.create_outcome_unknown", `${job.key}: pre-reset create failed or timed out without an external id. Provider inventory reconciliation is required to exclude an orphan allocation.`);
+          }
+          return;
+        }
+        if (job.status === "killed" || job.status === "blocked") {
+          job.blockedMachines += 1;
+          job.updatedAt = Date.now();
+          this.blockedBeforeAdmissionTotal += 1;
+          this.emit("warn", "machine.create_abandoned", `${job.key}: in-flight create failed after termination: ${message}.`);
+        } else if (permanentCreateError(error) || createAttempt >= 2) {
+          const remaining = Math.max(0, job.requestedMachines - job.launchedMachines);
+          job.blockedMachines += remaining;
+          job.status = "blocked";
+          job.updatedAt = Date.now();
+          this.blockedBeforeAdmissionTotal += remaining;
+          this.createAttempts.delete(attemptKey);
+          this.retryNotBefore.delete(job.id);
+          this.emit("critical", "machine.create_deadletter", `${job.key}: provider create failed permanently or exhausted bounded retry, ${remaining} unlaunched workers blocked: ${message}.`);
+        } else {
+          const delayMs = Math.max(500, (retryAfterSeconds(error) ?? 1.5) * 1000);
+          this.retryNotBefore.set(job.id, Date.now() + delayMs);
+          this.emit("warn", "machine.create_failed", `${job.key}: provider create failed before allocation, retrying with the same idempotency key in ${Math.round(delayMs / 100) / 10}s: ${message}.`);
         }
         return;
       }
-      if (job.status === "killed" || job.status === "blocked") {
-        job.blockedMachines += 1;
-        job.updatedAt = Date.now();
-        this.blockedBeforeAdmissionTotal += 1;
-        this.emit("warn", "machine.create_abandoned", `${job.key}: in-flight create failed after termination: ${message}.`);
-      } else if (permanentCreateError(error) || createAttempt >= 2) {
-        const remaining = Math.max(0, job.requestedMachines - job.launchedMachines);
-        job.blockedMachines += remaining;
-        job.status = "blocked";
-        job.updatedAt = Date.now();
-        this.blockedBeforeAdmissionTotal += remaining;
-        this.createAttempts.delete(attemptKey);
-        this.retryNotBefore.delete(job.id);
-        this.emit("critical", "machine.create_deadletter", `${job.key}: provider create failed permanently or exhausted bounded retry, ${remaining} unlaunched workers blocked: ${message}.`);
-      } else {
-        const delayMs = Math.max(500, (retryAfterSeconds(error) ?? 1.5) * 1000);
-        this.retryNotBefore.set(job.id, Date.now() + delayMs);
-        this.emit("warn", "machine.create_failed", `${job.key}: provider create failed before allocation, retrying with the same idempotency key in ${Math.round(delayMs / 100) / 10}s: ${message}.`);
-      }
-      return;
-    }
 
-    const now = Date.now();
-    this.providerAllocationsTotal += 1;
-    if (generation !== this.generation) {
+      const now = Date.now();
+      this.providerAllocationsTotal += 1;
+      if (generation !== this.generation) {
+        const machine: Machine = {
+          id: created.externalId,
+          jobId: job.id,
+          userId: job.userId,
+          provider: this.provider.kind,
+          size: request.size,
+          status: "stopping",
+          createdAt: now,
+          updatedAt: now,
+          ttlSeconds: request.ttlSeconds,
+          runtimeSeconds: 0,
+          costAccrued: 0,
+          rogue: request.rogue,
+          stopReason: "reset",
+        };
+        if (this.provider.status) {
+          this.machines.set(machine.id, machine);
+          this.resetCleanupActive = true;
+        }
+        this.sendStop(machine);
+        this.emit("warn", "machine.reset_contained", `${created.externalId}: allocation finished after reset, stop requested instead of admission.`);
+        return;
+      }
+
+      const containedInFlight = (this.killTripped && request.rogue) || job.status === "killed" || job.status === "blocked";
       const machine: Machine = {
         id: created.externalId,
         jobId: job.id,
         userId: job.userId,
         provider: this.provider.kind,
         size: request.size,
-        status: "stopping",
+        status: containedInFlight ? "stopping" : "starting",
         createdAt: now,
         updatedAt: now,
         ttlSeconds: request.ttlSeconds,
         runtimeSeconds: 0,
         costAccrued: 0,
         rogue: request.rogue,
-        stopReason: "reset",
+        stopReason: containedInFlight ? (this.killTripped ? "kill_switch" : "budget") : undefined,
       };
-      if (this.provider.status) {
-        this.machines.set(machine.id, machine);
-        this.resetCleanupActive = true;
+      this.machines.set(machine.id, machine);
+      job.launchedMachines += 1;
+      job.updatedAt = now;
+      this.retryNotBefore.delete(job.id);
+      this.createAttempts.delete(attemptKey);
+      this.emit("info", "machine.start", `${machine.id}: admitted for ${job.key}.`);
+      if (containedInFlight) {
+        this.containmentRequestedTotal += 1;
+        this.sendStop(machine);
+        this.emit("warn", "machine.inflight_contained", `${machine.id}: in-flight allocation contained after admission closed.`);
       }
-      this.sendStop(machine);
-      this.emit("warn", "machine.reset_contained", `${created.externalId}: allocation finished after reset, stop requested instead of admission.`);
-      return;
-    }
-
-    const containedInFlight = (this.killTripped && request.rogue) || job.status === "killed" || job.status === "blocked";
-    const machine: Machine = {
-      id: created.externalId,
-      jobId: job.id,
-      userId: job.userId,
-      provider: this.provider.kind,
-      size: request.size,
-      status: containedInFlight ? "stopping" : "starting",
-      createdAt: now,
-      updatedAt: now,
-      ttlSeconds: request.ttlSeconds,
-      runtimeSeconds: 0,
-      costAccrued: 0,
-      rogue: request.rogue,
-      stopReason: containedInFlight ? (this.killTripped ? "kill_switch" : "budget") : undefined,
-    };
-    this.machines.set(machine.id, machine);
-    job.launchedMachines += 1;
-    job.updatedAt = now;
-    this.retryNotBefore.delete(job.id);
-    this.createAttempts.delete(attemptKey);
-    this.emit("info", "machine.start", `${machine.id}: admitted for ${job.key}.`);
-    if (containedInFlight) {
-      this.containmentRequestedTotal += 1;
-      this.sendStop(machine);
-      this.emit("warn", "machine.inflight_contained", `${machine.id}: in-flight allocation contained after admission closed.`);
+    } finally {
+      this.inFlightCreates.delete(attemptKey);
+      this.persistenceDirty = true;
+      this.persistState(true);
     }
   }
 
@@ -636,7 +774,7 @@ export class FleetOrchestrator {
     if (this.killTripped) return;
     const recentStarts = this.recentStarts(now);
     if (recentStarts >= this.config.abnormalStartThreshold && this.hasUncontainedChaos()) {
-      this.tripKillSwitch(`abnormal start velocity: ${recentStarts} starts inside ${this.config.abnormalWindowMs / 1000}s`);
+      this.tripKillSwitch(`abnormal create-request velocity: ${recentStarts} create attempts inside ${this.config.abnormalWindowMs / 1000}s`);
     }
   }
 
@@ -666,6 +804,7 @@ export class FleetOrchestrator {
     this.blockedBeforeAdmissionTotal += blocked;
     this.containmentRequestedTotal += contained;
     this.emit("critical", "killSwitch.tripped", `Kill switch tripped: ${reason}. ${contained} workers contained, ${blocked} pending starts blocked.`);
+    this.persistState(true);
   }
 
   private reconcileJobs(now: number) {
@@ -751,6 +890,7 @@ export class FleetOrchestrator {
   }
 
   private emit(level: FleetEvent["level"], type: string, message: string) {
+    this.persistenceDirty = true;
     this.events.unshift({ id: id("evt"), ts: Date.now(), level, type, message });
     this.events = this.events.slice(0, 120);
   }
@@ -805,6 +945,13 @@ export class FleetOrchestrator {
         startHeadroomMinute: Math.max(0, this.config.startsPerMinute - this.startTimes.length),
         costAccrued: cost,
         projectedLossAvoided,
+      },
+      recovery: {
+        restored: this.restoredAt !== null,
+        restoredAt: this.restoredAt,
+        unknownCreateOutcomes: this.unknownCreateOutcomes.size,
+        persistenceEnabled: this.persistence !== undefined,
+        persistenceFailed: this.persistenceFailed,
       },
       jobs,
       machines: machines.slice(0, 80),

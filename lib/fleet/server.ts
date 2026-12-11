@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 
 import { BoatProvider } from "./boat-provider";
 import { FleetOrchestrator } from "./orchestrator";
 import { MockProvider } from "./mock-provider";
+import { FileFleetPersistence } from "./file-persistence";
 import type { SandboxProvider } from "./types";
 
-const FLEET_SERVER_VERSION = "2026-05-11-trial-safe-provider-v4";
+const FLEET_SERVER_VERSION = "2026-05-11-trial-safe-provider-v6";
 const FLEET_RUN_ID = process.env.FLEET_RUN_ID || `local-mock-${randomUUID().slice(0, 8)}`;
 const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,120}$/;
 
@@ -49,9 +51,10 @@ export function getFleet() {
             abnormalStartThreshold: 4,
           }
         : {},
+      provider.kind === "boat" ? new FileFleetPersistence(join(process.cwd(), ".fleetguard", "recovery.json")) : undefined,
     );
     fleet.start();
-    fleet.reset();
+    if (!fleet.wasRestored()) fleet.reset();
     globalThis.__fleetguard = fleet;
     globalThis.__fleetguardVersion = FLEET_SERVER_VERSION;
   }

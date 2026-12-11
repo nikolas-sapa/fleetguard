@@ -54,6 +54,7 @@ export interface CreateMachineRequest {
   ttlSeconds: number;
   rogue: boolean;
   idempotencyKey: string;
+  sequence: number;
 }
 
 export interface SandboxProvider {
@@ -103,6 +104,13 @@ export interface FleetSnapshot {
     startHeadroomMinute: number;
     costAccrued: number;
     projectedLossAvoided: number;
+  };
+  recovery: {
+    restored: boolean;
+    restoredAt: number | null;
+    unknownCreateOutcomes: number;
+    persistenceEnabled: boolean;
+    persistenceFailed: boolean;
   };
   jobs: Job[];
   machines: Machine[];

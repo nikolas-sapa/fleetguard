@@ -1,26 +1,233 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --wash: #fefefe;
+  --deep: #060606;
+  --ocean: #006bff;
+  --blue-1: #f4f8ff;
+  --blue-2: #e5efff;
+  --blue-3: #c8dcf7;
+  --blue-4: #83a7e8;
+  --blue-5: #4f79c7;
+  --blue-6: #0059d1;
+  --blue-7: #006bff;
+  --blue-8: #0059d1;
+  --blue-9: #071f5c;
+  --blue-10: #061a44;
+  --success: #1d6f48;
+  --success-tint: #e8f3ed;
+  --warning: #8a5300;
+  --warning-tint: #fbf1de;
+  --error: #b42318;
+  --error-tint: #fbe9e7;
+  --font-display: var(--font-geist-next), system-ui, sans-serif;
+  --font-text: var(--font-geist-next), system-ui, sans-serif;
+  --font-code: var(--font-mono-next), ui-monospace, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--wash);
+  color: var(--deep);
+  font-family: var(--font-text);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  margin: 0;
+  background: #f8fbff;
+}
+
+button {
+  font: inherit;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-code {
+  font-family: var(--font-code);
+}
+
+.ocean-panel {
+  border: 1px solid rgba(38, 63, 169, 0.2);
+  background: rgba(254, 254, 254, 0.78);
+  box-shadow: 0 18px 60px rgba(15, 22, 52, 0.09);
+  backdrop-filter: blur(18px);
+}
+
+.deep-panel {
+  border: 1px solid rgba(194, 201, 230, 0.18);
+  background:
+    linear-gradient(135deg, rgba(38, 63, 169, 0.2), transparent 42%),
+    #061a44;
+  box-shadow: 0 24px 80px rgba(15, 22, 52, 0.34);
+  color: #f4f8ff;
+}
+
+.terminal-panel {
+  border: 1px solid rgba(6, 6, 6, 0.12);
+  background: #060606;
+  color: #f4f8ff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 18px 60px rgba(6,6,6,0.18);
+}
+
+.machine-tile {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(146, 159, 211, 0.28);
+  background: rgba(254, 254, 254, 0.06);
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.machine-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(194, 201, 230, 0.7);
+}
+
+.machine-tile::after {
+  content: "";
+  position: absolute;
+  inset: auto -30% 0;
+  height: 22px;
+  background: repeating-linear-gradient(90deg, transparent 0 12px, rgba(146,159,211,.18) 12px 18px);
+  animation: tide 5s linear infinite;
+}
+
+.machine-running {
+  border-color: rgba(29, 111, 72, 0.55);
+}
+
+.machine-starting {
+  border-color: rgba(146, 159, 211, 0.8);
+}
+
+.machine-stopping {
+  border-color: rgba(180, 35, 24, 0.72);
+}
+
+.machine-stopped {
+  opacity: 0.42;
+}
+
+.machine-rogue {
+  background: rgba(180, 35, 24, 0.12);
+}
+
+@keyframes tide {
+  from { transform: translateX(0); }
+  to { transform: translateX(36px); }
+}
+
+@keyframes pulse-line {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.pulse-line {
+  animation: pulse-line 1.5s ease-in-out infinite;
+}
+
+.ascii-ship {
+  color: var(--blue-7);
+  text-shadow: 0 12px 30px rgba(38, 63, 169, 0.2);
+  white-space: pre;
+  line-height: 1;
+}
+
+.wave-field {
+  position: absolute;
+  inset: auto 0 0;
+  height: 120px;
+  pointer-events: none;
+  opacity: 0.34;
+  color: var(--blue-6);
+  font-family: var(--font-code);
+  font-size: 18px;
+  letter-spacing: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.wave-field span {
+  display: inline-block;
+  width: 140%;
+  animation: wave-slide 18s linear infinite;
+}
+
+.hero-ocean {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hero-boat {
+  position: absolute;
+  white-space: pre;
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 1;
+  color: rgba(248, 251, 255, 0.48);
+  text-shadow: 0 0 18px rgba(50, 145, 255, 0.35);
+  animation: boat-bob 4s ease-in-out infinite;
+}
+
+.hero-boat-one {
+  left: 4%;
+  bottom: 16%;
+}
+
+.hero-boat-two {
+  right: 5%;
+  top: 10%;
+  transform: scale(0.82);
+  animation-delay: -1.6s;
+}
+
+.hero-waves {
+  position: absolute;
+  left: -12%;
+  bottom: 3%;
+  width: 140%;
+  color: rgba(131, 192, 255, 0.24);
+  font-family: var(--font-code);
+  font-size: 16px;
+  letter-spacing: 8px;
+  white-space: nowrap;
+  animation: wave-slide 16s linear infinite;
+}
+
+@keyframes boat-bob {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -7px; }
+}
+
+@keyframes wave-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-30%); }
+}
+
+.scanline {
+  position: relative;
+  overflow: hidden;
+}
+
+.scanline::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 5px, rgba(255,255,255,0.025) 5px 6px);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
 }

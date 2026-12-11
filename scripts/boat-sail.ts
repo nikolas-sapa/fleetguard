@@ -41,8 +41,7 @@ function pixel(upper: Cell, lower: Cell) {
   return " ";
 }
 
-function matrixPixels(size: number): Cell[][] {
-  const matrix = boatMatrixFor(size);
+function matrixPixels(matrix: string[]): Cell[][] {
   const matrixWidth = Math.max(...matrix.map((row) => row.length));
   const width = Math.ceil(matrixWidth / 2);
   return matrix.map((row) => {
@@ -52,6 +51,23 @@ function matrixPixels(size: number): Cell[][] {
       const value = pair.find((entry) => entry === "H") ?? pair.find((entry) => entry === "L") ?? pair[0];
       return (value === "L" || value === "R" || value === "H" ? value : null) as Cell;
     });
+  });
+}
+
+function flutterMatrix(matrix: string[], frame: number) {
+  return matrix.map((row, y) => {
+    if (y >= matrix.length - 3) return row;
+    const sailEnergy = Math.sin(frame * 0.42 + y * 0.48) + Math.sin(frame * 0.19 + y * 0.17) * 0.5;
+    const shift = Math.max(-2, Math.min(2, Math.round(sailEnergy * 1.1)));
+    if (shift === 0) return row;
+    const next = Array<string>(row.length).fill(".");
+    for (let x = 0; x < row.length; x += 1) {
+      const value = row[x];
+      if (value !== "L" && value !== "R") continue;
+      const target = x + shift;
+      if (target >= 0 && target < row.length) next[target] = value;
+    }
+    return next.join("");
   });
 }
 
@@ -67,27 +83,42 @@ const loop = process.argv.includes("--loop");
 const once = process.argv.includes("--once") || process.env.CI === "true" || process.env.FLEETGUARD_NO_MOTION === "1";
 const durationSeconds = optionNumber("duration", 8);
 const size = Math.max(6, Math.min(20, Math.round(optionNumber("size", 14))));
-const boat = matrixPixels(size);
-const boatWidth = boat[0]?.length ?? 0;
-const boatHeight = Math.ceil(boat.length / 2);
+const baseMatrix = boatMatrixFor(size);
+const boatWidth = matrixPixels(baseMatrix)[0]?.length ?? 0;
+const boatHeight = Math.ceil(baseMatrix.length / 2);
 const terminalWidth = Math.max(56, Math.min(process.stdout.columns || 88, 112));
 const sceneHeight = boatHeight + 5;
 const frameMs = 75;
 
-function renderedBoatLine(rowIndex: number) {
-  const upper = boat[rowIndex * 2] ?? [];
-  const lower = boat[rowIndex * 2 + 1] ?? [];
+function renderedBoatLine(pixels: Cell[][], rowIndex: number) {
+  const upper = pixels[rowIndex * 2] ?? [];
+  const lower = pixels[rowIndex * 2 + 1] ?? [];
   return Array.from({ length: boatWidth }, (_, x) => pixel(upper[x] ?? null, lower[x] ?? null));
 }
 
-const boatLines = Array.from({ length: boatHeight }, (_, index) => renderedBoatLine(index));
+function boatLinesFor(frame: number) {
+  const pixels = matrixPixels(flutterMatrix(baseMatrix, frame));
+  return Array.from({ length: boatHeight }, (_, index) => renderedBoatLine(pixels, index));
+}
 
-function waveCells(width: number, frame: number, phase: number, bright: boolean) {
+function waveCells(width: number, frame: number, phase: number, layer: number) {
   const output: string[] = [];
   for (let x = 0; x < width; x += 1) {
-    const crest = Math.sin((x + frame * 1.7 + phase) / 3.2) + Math.sin((x - frame * 0.9) / 7.1) * 0.45;
-    if (crest > 0.92) output.push(colorize(bright ? waveCyan : waveBlue, "≈"));
-    else if (crest > 0.34) output.push(colorize(bright ? waveBlue : dimBlue, "~"));
+    const longSwell = Math.sin((x + frame * (1.15 + layer * 0.24) + phase) / 6.8);
+    const chop = Math.sin((x - frame * (1.9 - layer * 0.22)) / 2.7) * 0.42;
+    const cross = Math.sin((x + frame * 0.55 + phase * 2) / 11.3) * 0.28;
+    const crest = longSwell + chop + cross;
+    if (layer === 0) {
+      if (crest > 1.18) output.push(colorize("#d9f4ff", "≈"));
+      else if (crest > 1.02) output.push(colorize(waveCyan, "≈"));
+      else if (crest > 0.34) output.push(colorize(waveBlue, "~"));
+      else if (crest > -0.2) output.push(colorize(dimBlue, "~"));
+      else output.push(" ");
+    } else if (layer === 1) {
+      if (crest > 0.82) output.push(colorize(waveBlue, "~"));
+      else if (crest > 0.1) output.push(colorize(dimBlue, "~"));
+      else output.push(" ");
+    } else if (crest > 0.68) output.push(colorize(dimBlue, "·"));
     else output.push(" ");
   }
   return output;
@@ -99,6 +130,7 @@ function render(frame: number) {
   const bob = once ? 0 : Math.round(Math.sin(frame / 4) * 0.55);
   const scene = Array.from({ length: sceneHeight }, () => Array<string>(terminalWidth).fill(" "));
   const boatTop = 1 + bob;
+  const boatLines = boatLinesFor(frame);
 
   boatLines.forEach((line, y) => {
     line.forEach((cell, x) => {
@@ -109,15 +141,34 @@ function render(frame: number) {
   });
 
   const hullY = boatTop + boatHeight - 1;
-  for (let x = Math.max(0, rawX - 9); x < Math.min(terminalWidth, rawX + 2); x += 1) {
-    if (hullY >= 0 && hullY < sceneHeight) scene[hullY][x] = colorize(dimBlue, x % 2 === 0 ? "·" : " ");
+  const bowX = rawX + boatWidth;
+  const sternX = rawX + 1;
+  for (let distance = 0; distance < 22; distance += 1) {
+    const x = sternX - distance;
+    if (x < 0 || x >= terminalWidth) continue;
+    const fade = 1 - distance / 22;
+    const shimmer = Math.sin(frame * 0.9 + distance * 1.7) > -0.2;
+    if (!shimmer) continue;
+    const foamColor = fade > 0.62 ? "#d9f4ff" : fade > 0.3 ? waveCyan : waveBlue;
+    const foamChar = distance % 3 === 0 ? "≈" : distance % 2 === 0 ? "~" : "·";
+    if (hullY >= 0 && hullY < sceneHeight) scene[hullY][x] = colorize(foamColor, foamChar);
+    const lowerY = hullY + 1 + (distance % 2);
+    if (lowerY >= 0 && lowerY < sceneHeight && distance % 2 === 0) scene[lowerY][x] = colorize(fade > 0.35 ? waveBlue : dimBlue, "·");
+  }
+
+  const reflectionY = boatTop + boatHeight;
+  if (reflectionY < sceneHeight) {
+    for (let x = Math.max(0, sternX); x < Math.min(terminalWidth, bowX); x += 1) {
+      const shimmer = Math.sin(frame * 1.1 + x * 0.8) > 0;
+      scene[reflectionY][x] = colorize(shimmer ? waveBlue : dimBlue, shimmer ? "▄" : "~");
+    }
   }
 
   const waterTop = boatTop + boatHeight;
   for (let row = 0; row < 3; row += 1) {
     const y = waterTop + row;
     if (y >= sceneHeight) continue;
-    const line = waveCells(terminalWidth, frame, row * 11, row === 0);
+    const line = waveCells(terminalWidth, frame, row * 11, row);
     for (let x = 0; x < terminalWidth; x += 1) {
       if (scene[y][x] === " ") scene[y][x] = line[x] ?? " ";
     }

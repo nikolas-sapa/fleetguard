@@ -6,6 +6,8 @@
 
   <p><strong>Fleet operations with a kill switch.</strong></p>
 
+  <p><em>limani · λιμάνι · Greek for "port" — the harbor where fleets are admitted, contained, and accounted for.</em></p>
+
   <p>
     An unofficial, mock-first control-plane demo for operating fleets of
     <a href="https://boat.dev">boat</a> cloud sandboxes safely.

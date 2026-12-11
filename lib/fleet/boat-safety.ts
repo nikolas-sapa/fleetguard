@@ -51,7 +51,7 @@ export async function runReadOnlyPreflight(provider: SandboxProvider, runId: str
   return { ok: checks.every((check) => check.ok), checkedAt: Date.now(), runId, checks };
 }
 
-export async function verifyRunCleanup(provider: SandboxProvider, runId: string): Promise<CleanupVerification> {
+export async function verifyRunCleanup(provider: SandboxProvider, runId: string, expectedMinimumMatches = 0): Promise<CleanupVerification> {
   const inventory = inventoryProvider(provider);
   if (provider.kind !== "boat" || !inventory.listSandboxes) {
     return {
@@ -69,15 +69,19 @@ export async function verifyRunCleanup(provider: SandboxProvider, runId: string)
     const unresolved = matches
       .filter((sandbox) => sandbox.state !== "archived" && sandbox.state !== "cancelled")
       .map((sandbox) => ({ id: sandbox.id, state: sandbox.state }));
+    const enoughEvidence = matches.length >= expectedMinimumMatches;
+    const ok = unresolved.length === 0 && enoughEvidence;
     return {
-      ok: unresolved.length === 0,
+      ok,
       checkedAt: Date.now(),
       runId,
       unresolved,
       matched: matches.length,
-      detail: unresolved.length === 0
-        ? `provider inventory confirms ${matches.length} run-labeled sandboxes are terminal`
-        : `${unresolved.length} run-labeled sandboxes are not terminal`,
+      detail: unresolved.length > 0
+        ? `${unresolved.length} run-labeled sandboxes are not terminal`
+        : !enoughEvidence
+          ? `provider inventory matched ${matches.length} run-labeled sandboxes, expected at least ${expectedMinimumMatches}`
+          : `provider inventory confirms ${matches.length} run-labeled sandboxes are terminal`,
     };
   } catch (error) {
     return {

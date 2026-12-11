@@ -32,7 +32,10 @@ async function main() {
   if (!preflight.ok) fail("read-only preflight did not pass", 2);
 
   let externalId: string | undefined;
+  let createAttempted = false;
+  let terminalFailure: string | undefined;
   try {
+    createAttempted = true;
     const created = await provider.create({
       jobId: `cli-smoke-${runId}`,
       userId: "local-operator",
@@ -62,16 +65,17 @@ async function main() {
       status = await provider.status(externalId).catch(() => status);
     }
     console.log(`state after stop: ${status.state}`);
-    if (!terminal(status.state)) fail(`sandbox ${externalId} did not reach a terminal state within 90s`, 3);
+    if (!terminal(status.state)) terminalFailure = `sandbox ${externalId} did not reach a terminal state within 90s`;
   } finally {
     if (!externalId) console.log("create did not return a sandbox id; inventory verification still runs because the response may have been lost after acceptance");
-    const cleanup = await verifyRunCleanup(provider, runId);
+    const cleanup = await verifyRunCleanup(provider, runId, createAttempted ? 1 : 0);
     console.log(`cleanup verification: ${cleanup.ok ? "pass" : "fail"} · ${cleanup.detail}`);
     if (cleanup.unresolved.length > 0) {
       for (const item of cleanup.unresolved) console.log(`  unresolved ${item.id}: ${item.state}`);
     }
-    console.log(JSON.stringify({ startedAt, finishedAt: new Date().toISOString(), runId, sandboxId: externalId ?? null, cleanupOk: cleanup.ok }, null, 2));
-    if (!cleanup.ok) process.exit(4);
+    console.log(JSON.stringify({ startedAt, finishedAt: new Date().toISOString(), runId, sandboxId: externalId ?? null, cleanupOk: cleanup.ok, terminalFailure }, null, 2));
+    if (!cleanup.ok) process.exitCode = 4;
+    else if (terminalFailure) process.exitCode = 3;
   }
 }
 

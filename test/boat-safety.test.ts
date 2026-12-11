@@ -35,3 +35,12 @@ test("cleanup verification passes only when every run-labeled sandbox is termina
     { id: "bx_2", state: "error" },
   ]);
 });
+
+test("cleanup verification can require positive evidence for a smoke-created allocation", async () => {
+  const empty = await verifyRunCleanup(new InventoryFake([]), "run-test", 1);
+  const present = await verifyRunCleanup(new InventoryFake(["archived"]), "run-test", 1);
+
+  assert.equal(empty.ok, false);
+  assert.match(empty.detail, /expected at least 1/);
+  assert.equal(present.ok, true);
+});

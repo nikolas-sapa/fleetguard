@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="docs/assets/fleetguard-hero.png" alt="Illustrated FleetGuard incident replay showing a pixel sailboat, mock machine demand, admission blocking, and kill-switch containment." width="100%" />
-  <p><em>Illustrated mock incident replay. Operational proof comes from the dashboard state, tests, and evidence rules.</em></p>
+  <img src="docs/assets/fleetguard-hero.png" alt="FleetGuard mock incident replay showing a pixel sailboat, runaway machine demand, admission blocking, and kill-switch containment." width="100%" />
+  <p><em>Illustrated mock incident replay. Operational proof comes from dashboard state, tests, and evidence rules.</em></p>
 
   <h1>FleetGuard</h1>
 
@@ -18,30 +18,31 @@
   </p>
 </div>
 
-
 > [!IMPORTANT]
-> Scale and chaos evidence is mock-only. The boat adapter is implemented, but it has not been verified against the live boat API in this checkout. Live execution remains blocked by the test-plan gates.
+> Scale and chaos evidence is mock-only. Live boat verification is in progress: one manual smoke reached create and stop-request, but terminal-state and cleanup verification have not yet been captured. Live compatibility is not claimed yet.
 
-## The 5-second story
+## The incident in one line
 
-A broken CI loop requests **96 machines**.
+A broken CI loop requests **96 machines**. FleetGuard admits **7**, blocks **89 before allocation**, trips the kill switch, stops rogue workers, and writes the incident into an audit-style event ledger.
 
-FleetGuard admits only what policy allows, blocks **89 create requests before allocation**, detects abnormal admission velocity, trips the kill switch, contains in-flight rogue workers, and writes the incident into an audit-style event ledger.
+| Requested | Admitted | Blocked | Scale evidence |
+| ---: | ---: | ---: | --- |
+| 96 | 7 | 89 | mock-only, zero provider calls |
 
-The scale incident is deliberately **mock-only**. The real boat path is being built as a tiny, respectful smoke proof: one small VM first, short TTL, explicit stop, provider-side cleanup verification.
+The real boat path is intentionally boring: one small VM, short TTL, explicit stop, terminal-state confirmation, and provider-side cleanup verification. No chaos, load, scale, or quota probing against boat.
 
 ## Why this exists
 
-AI agents and CI systems can create compute faster than humans can notice mistakes. boat provides the sandbox primitive; FleetGuard explores the customer-side operating layer around it:
+AI agents and CI systems can create compute faster than humans can notice mistakes. boat provides the sandbox primitive. FleetGuard explores the customer-side operating layer around it:
 
-- admission control before allocation,
-- rolling create-request pacing,
-- process-local and per-job concurrency caps,
-- TTL lifecycle management,
-- runaway detection,
-- kill-switch containment,
-- audit-style operational events and incident evidence,
-- conservative restart recovery for real-provider operations.
+- admission control before allocation
+- rolling create-request pacing
+- process-local and per-job concurrency caps
+- TTL lifecycle management
+- runaway detection
+- kill-switch containment
+- audit-style operational events
+- conservative restart recovery for real-provider operations
 
 FleetGuard is not a boat product, is not affiliated with boat or Dedale AI, Corp., and does not claim production readiness.
 
@@ -54,9 +55,9 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The packaged dev and production start scripts bind to loopback (`127.0.0.1`) by default.
+Open [http://localhost:3000](http://localhost:3000). The packaged dev and production scripts bind to loopback (`127.0.0.1`) by default.
 
-Useful verification commands:
+Verify the checkout:
 
 ```bash
 npm test
@@ -65,7 +66,7 @@ npm run typecheck
 npm run build
 ```
 
-## Run the demo
+## Run the incident demo
 
 All scale behavior below is process-local and mock-only. “Global” means global to this single orchestrator process, not the boat account.
 
@@ -73,10 +74,26 @@ All scale behavior below is process-local and mock-only. “Global” means glob
 2. Select **run normal fleet** and watch bounded jobs move through admission, running, TTL expiry, stopping, and stopped states.
 3. Reset the ledger.
 4. Select **simulate broken CI loop**.
-5. Watch the important numbers: **96 requested → 7 admitted → 89 blocked → kill switch tripped**.
+5. Watch the operational sequence: **96 requested → 7 admitted → 89 blocked → kill switch tripped**.
 6. Inspect the job queue, machine ocean, event ledger, and incident receipt.
 
 A narrated walkthrough is in [docs/demo-script.md](docs/demo-script.md).
+
+## Proof status
+
+| Surface | Status |
+| --- | --- |
+| Mock fleet simulation | Implemented and tested; safe for scale and chaos rehearsal. |
+| Admission queue | Implemented with process-local ceiling, per-job caps, rolling create budget, and per-tick admission limits. |
+| TTL lifecycle | Implemented and covered by orchestration tests. |
+| Runaway containment | Implemented; abnormal chaos create-request velocity trips a fleet-wide kill switch. |
+| Audit-style event log | Implemented with critical operational events; resettable and unattributed, not tamper-evident. |
+| boat REST adapter | Implemented behind the provider boundary. |
+| Real-mode operator gate | Implemented as a local single-operator token requirement. |
+| Run-label inventory reconciliation | Implemented; unknown nonterminal boat sandboxes are discovered and stopped. |
+| Durable local recovery | Implemented for one local real-mode process, including in-flight create records and conservative restart recovery. |
+| Real-mode process fencing | Implemented as a same-host instance lock plus production-only real mode. |
+| Live boat smoke evidence | Partial manual progress only; terminal-state and cleanup verification still pending. |
 
 ## Architecture
 
@@ -104,52 +121,26 @@ flowchart LR
   class MOCK,BOAT,CLOUD provider;
 ```
 
-The provider boundary is deliberate: fleet policy lives in the orchestrator, while provider-specific create, stop, status, and inventory behavior stays behind the provider boundary.
+Fleet policy lives in the orchestrator. Provider-specific create, stop, status, inventory, and idempotency behavior stays behind the provider boundary.
 
-## What is implemented
+## Terminal visuals
 
-| Surface | Current state |
-| --- | --- |
-| Mock fleet simulation | Implemented; safe for scale and chaos rehearsal. |
-| Admission queue | Implemented with a process-local nonterminal-machine ceiling, per-job caps, rolling create-request budget, and per-tick admission limits. |
-| TTL lifecycle | Implemented and covered by orchestration tests. |
-| Runaway containment | Implemented; abnormal chaos create-request velocity trips a fleet-wide kill switch. |
-| Audit-style event log | Implemented with critical operational events; it is resettable and unattributed, not a tamper-evident audit trail. |
-| boat REST adapter | Implemented, but not yet live-tested in this checkout. |
-| Real-mode operator gate | Implemented as a local single-operator token requirement. |
-| Run-label inventory reconciliation | Implemented; unknown nonterminal boat sandboxes are discovered and stopped. |
-| Durable local recovery | Implemented for one local real-mode process, including in-flight create records and conservative restart recovery. |
-| Real-mode process fencing | Implemented as a same-host instance lock plus production-only real mode; hot-reloading real mode is refused. |
-| Real boat smoke evidence | Not yet collected. Live integration remains blocked pending human review and the test plan gates. |
-
-## Terminal sail animation
-
-FleetGuard includes a truecolor terminal animation using the same stepped-pixel boat shape as the dashboard:
+Sail animation:
 
 ```bash
 npm run boat:sail
+npm run boat:sail -- --once
+npm run boat:sail -- --loop
+npm run boat:sail -- --size=16
 ```
 
-Variants:
-
-```bash
-npm run boat:sail -- --once       # static render
-npm run boat:sail -- --loop       # continuous sail
-npm run boat:sail -- --size=16    # larger boat
-```
-
-This is a local visual artifact only. It does not connect to boat or create infrastructure.
-
-
-## Terminal incident scenes
-
-Experimental terminal scene renderer:
+Incident scene replay:
 
 ```bash
 npm run boat:scenes
 ```
 
-Run one scene at a time:
+Run one scene:
 
 ```bash
 npm run boat:scenes -- --scene=quota
@@ -161,44 +152,59 @@ npm run boat:scenes -- --scene=recovery
 npm run boat:scenes -- --scene=offline
 ```
 
-The default `all` mode cycles through quota admission, failure burst, kill switch, containment, TTL cleanup, recovery scan, and provider-offline handling. These are explanatory local mock visualizations, not evidence. Evidence remains API state, automated tests, and provider cleanup verification.
+| Scene | Operational meaning |
+| --- | --- |
+| quota gate | requests enter one at a time under admission policy |
+| failure burst | the mock incident ramps to 96 requested machines |
+| kill switch | admission freezes while in-flight rogue workers stop |
+| containment | admitted rogue allocations are stopped and new demand is blocked |
+| ttl cleanup | expiry requests stop, then provider confirmation writes ledger receipts |
+| recovery scan | restart inventory finds orphans without blindly retrying creates |
+| provider unreachable | provider state is unverified; inventory is authoritative |
+
+Use `--once` for a static frame or `--no-motion` for reduced-motion output. These are explanatory local mock visualizations, not evidence. Evidence remains `/api/state`, automated tests, and provider cleanup verification.
+
+## Real boat mode
+
+Real mode is explicit, local-only, and production-server-only. It requires:
+
+- `FLEET_PROVIDER=boat`
+- `BOAT_API_KEY`
+- `FLEET_OPERATOR_TOKEN`
+- `FLEET_RUN_ID`
+- `npm run build && npm run start`
+
+Real mode is refused in hot-reloading development mode. A same-host instance lock refuses a second real-mode FleetGuard process while the first owns the lock.
+
+The gated smoke harness is:
+
+```bash
+npm run boat:smoke
+```
+
+It performs read-only preflight, creates one small sandbox with a 120-second TTL, explicitly stops it, waits for terminal state, verifies provider inventory cleanup, and prints redacted evidence. The full contract is in [docs/real-boat-test-plan.md](docs/real-boat-test-plan.md).
 
 ## Cost model
 
-Cost accrual uses hard-coded demonstration inputs: `small` at $0.018/hour and `default` at $0.036/hour. Modeled machine-time cost avoided assumes each blocked small machine would otherwise run for 600 seconds. These figures are static model inputs, not live boat pricing, measured billing, or proof of savings.
-
-## Safety boundary
-
-> **The scale demo is mock-only. Never point chaos, burst, load, quota-probing, or scale behavior at boat.**
-
-A real proof is intentionally boring:
-
-- one small VM first; a second small VM only in the explicitly gated follow-up,
-- short TTL, hard maximum 300 seconds,
-- maximum concurrency 2,
-- explicit stop before relying on TTL,
-- provider-side cleanup verification,
-- no chaos simulation,
-- no extrapolated cost or performance claims.
-
-Real mode is local-only and also requires explicit `FLEET_PROVIDER=boat`, `BOAT_API_KEY`, `FLEET_OPERATOR_TOKEN`, and `FLEET_RUN_ID`. It must remain local on loopback. The detailed contract is in [docs/operations.md](docs/operations.md), and the live-test gates are in [docs/real-boat-test-plan.md](docs/real-boat-test-plan.md).
+Cost accrual uses hard-coded demonstration inputs: `small` at $0.018/hour and `default` at $0.036/hour. Modeled machine-time cost avoided assumes each blocked small machine would otherwise run for 600 seconds. These are static model inputs, not live boat pricing, measured billing, or proof of savings.
 
 ## Honest limitations
 
-- The boat adapter has not yet been exercised against the live API in this checkout. `npm run boat:smoke` is the gated one-machine harness for collecting that evidence after credentials exist locally.
-- Real-provider recovery is same-host single-process recovery. A local instance lock refuses a second real-mode process on the same machine, but this is not distributed coordination.
-- `GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata. Mutation actions accept one local operator token.
-- No multi-user authentication, tenant isolation, or production authorization model exists.
+- Live boat compatibility is not claimed until terminal-state and cleanup verification are captured.
+- Scale and chaos evidence remains mock-only even after the one-machine live smoke completes.
+- Real-provider recovery is same-host single-process recovery, not distributed coordination.
+- Boat create retries use stable provider idempotency keys, but FleetGuard does not claim end-to-end exactly-once infrastructure.
+- `GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata.
+- Mutation actions accept one local operator token. There is no multi-user authentication or tenant isolation.
 - Cost and loss-avoidance values in the scale demo are modeled simulation values, not measured boat costs.
 - The UI and API are demonstration surfaces, not hardened production interfaces.
 - Create cancellation is not implemented.
-- Boat create retries use stable provider idempotency keys, but FleetGuard still does not claim end-to-end exactly-once infrastructure or production readiness.
 
 ## Documentation
 
-- [Operations reference](docs/operations.md) — API actions, recovery behavior, adapter boundary, evidence rules, limitations.
-- [Demo script](docs/demo-script.md) — timed walkthrough and narration.
-- [Real boat test plan](docs/real-boat-test-plan.md) — preflight, smoke, cleanup, abort, and evidence gates.
+- [Operations reference](docs/operations.md): API actions, recovery behavior, adapter boundary, evidence rules, limitations.
+- [Demo script](docs/demo-script.md): timed walkthrough and narration.
+- [Real boat test plan](docs/real-boat-test-plan.md): preflight, smoke, cleanup, abort, and evidence gates.
 
 ## Repository map
 
@@ -206,9 +212,9 @@ Real mode is local-only and also requires explicit `FLEET_PROVIDER=boat`, `BOAT_
 app/                  Next.js app entry and API routes
 components/           Dashboard UI and fleet visualizations
 lib/fleet/            Orchestrator, providers, persistence, recovery, types
-scripts/              Terminal sail, incident scenes, and gated boat smoke harness
+scripts/              Terminal sail, incident scenes, gated boat smoke harness
 docs/                 Operations manual, demo narration, test plan, assets
-test/                 Provider contract, lifecycle, containment, and recovery tests
+test/                 Provider contract, lifecycle, containment, scene, and recovery tests
 ```
 
 ## License

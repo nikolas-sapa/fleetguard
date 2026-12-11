@@ -18,8 +18,11 @@
   </p>
 </div>
 
+> [!NOTE]
+> Live proof: one small boat sandbox completed create → stop → terminal `archived` state → run-label cleanup verification. [Evidence](docs/evidence/2026-12-11-boat-smoke.md)
+
 > [!IMPORTANT]
-> Scale and chaos evidence is mock-only. A narrow live smoke verified one small boat sandbox through create, stop, terminal `archived` state, and run-label cleanup verification. This does not prove scale, chaos safety, performance, cost efficiency, or production readiness.
+> Scale and chaos remain mock-only. The live proof covers one small sandbox lifecycle only, not scale, concurrency, performance, cost efficiency, or production readiness.
 
 ## The incident in one line
 

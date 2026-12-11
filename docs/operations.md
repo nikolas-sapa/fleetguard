@@ -1,4 +1,4 @@
-# FleetGuard Operations Reference
+# Limani Operations Reference
 
 This document carries the detailed operator contract. The README is the public landing page; this file is the manual.
 
@@ -43,19 +43,19 @@ curl -X POST http://localhost:3000/api/action \
 | `teardown` | Stops nonterminal machines and refuses further admissions without erasing job, event, or machine evidence. Clear the ledger with `reset` only after reviewing teardown evidence. |
 | `reset` | Clears jobs, counters, kill-switch state, teardown state, and events. Provider-backed machines remain visible while stop and terminal cleanup are confirmed, then the machine ledger clears. |
 | `preflight` | boat mode only: performs read-only inventory and unique-run label-filter checks. No machine is created. |
-| `verify_cleanup` | boat mode only: lists sandboxes carrying the current `fleetguard.run-id` label and fails if any are not `archived` or `cancelled`. |
+| `verify_cleanup` | boat mode only: lists sandboxes carrying the current `limani.run-id` label and fails if any are not `archived` or `cancelled`. |
 
-Unknown actions return HTTP 400. Non-JSON mutation attempts return HTTP 415, cross-origin browser mutations are rejected, and mutation calls return HTTP 401 when `FLEET_OPERATOR_TOKEN` is configured without a matching bearer or `x-fleetguard-token` header.
+Unknown actions return HTTP 400. Non-JSON mutation attempts return HTTP 415, cross-origin browser mutations are rejected, and mutation calls return HTTP 401 when `FLEET_OPERATOR_TOKEN` is configured without a matching bearer or `x-limani-token` header.
 
 ## Trust boundary
 
-`GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata. Mutation actions accept one local operator token through bearer auth or `x-fleetguard-token`. This is loopback-only demo protection, not multi-user authentication, authorization, tenant isolation, or attributed audit identity. The packaged `dev` and `start` scripts bind to `127.0.0.1`; do not override that binding in real mode.
+`GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata. Mutation actions accept one local operator token through bearer auth or `x-limani-token`. This is loopback-only demo protection, not multi-user authentication, authorization, tenant isolation, or attributed audit identity. The packaged `dev` and `start` scripts bind to `127.0.0.1`; do not override that binding in real mode.
 
 ## Real boat adapter boundary
 
 A real REST adapter is implemented in `lib/fleet/boat-provider.ts`. It uses explicit credential injection, boat idempotency keys for sandbox creation, bounded logical create retry, create and stop calls, typed HTTP error metadata, a concrete `status()` helper, and a fail-closed `listSandboxes()` parsing helper. New sandboxes default to boat `noEnv: true` so account secrets are not injected unless the operator explicitly changes adapter configuration.
 
-FleetGuard polls provider status for real machines in starting or stopping states, retries failed stop operations with `force` only after boat reports that stop operation failed, labels allocations with an explicit unique run id, and implements read-only preflight plus cleanup-verification actions. Continuous run-label inventory reconciliation discovers unknown nonterminal sandboxes and requests stop.
+Limani polls provider status for real machines in starting or stopping states, retries failed stop operations with `force` only after boat reports that stop operation failed, labels allocations with an explicit unique run id, and implements read-only preflight plus cleanup-verification actions. Continuous run-label inventory reconciliation discovers unknown nonterminal sandboxes and requests stop.
 
 Reserved environment variable names:
 
@@ -64,8 +64,8 @@ Reserved environment variable names:
 | `FLEET_PROVIDER` | Yes | Must be `boat` to leave mock mode. Any other value keeps the mock provider. |
 | `BOAT_API_KEY` | Yes | Credential used by the boat adapter. Never commit or print the value. |
 | `BOAT_API_BASE` | No | Optional API base URL override. Omit it to use the adapter default. |
-| `FLEET_OPERATOR_TOKEN` | Yes | Local operator token, at least 16 characters. Required before real mode starts; send it as `x-fleetguard-token` or bearer auth for mutations. |
-| `FLEET_RUN_ID` | Yes | Explicit unique run identifier used in the `fleetguard.run-id` label. Do not change it until cleanup for that run is verified. |
+| `FLEET_OPERATOR_TOKEN` | Yes | Local operator token, at least 16 characters. Required before real mode starts; send it as `x-limani-token` or bearer auth for mutations. |
+| `FLEET_RUN_ID` | Yes | Explicit unique run identifier used in the `limani.run-id` label. Do not change it until cleanup for that run is verified. |
 
 `BOAT_API_KEY` and `BOAT_API_BASE` are read only when `FLEET_PROVIDER=boat`. Without that explicit opt-in, the application remains mock-only. Do not interpret the adapter's presence as proof that a real integration test has passed.
 
@@ -73,7 +73,7 @@ Before any real adapter test, follow [real-boat-test-plan.md](real-boat-test-pla
 
 ## Durable local recovery
 
-Real-provider mode persists control-plane state to `.fleetguard/recovery.json`, which is intentionally gitignored. The store is a versioned atomic JSON snapshot, written through a temporary file and rename. It is designed for a single local operator process, not multi-instance coordination.
+Real-provider mode persists control-plane state to `.limani/recovery.json`, which is intentionally gitignored. The store is a versioned atomic JSON snapshot, written through a temporary file and rename. It is designed for a single local operator process, not multi-instance coordination.
 
 Persisted state includes:
 
@@ -86,13 +86,13 @@ Persisted state includes:
 - reset-cleanup obligations,
 - in-flight create records with idempotency keys.
 
-A create is recorded before the provider request is invoked. If the process exits while that request is in flight, restart recovery does not retry it blindly. The job is conservatively marked `failed`, admissions remain frozen through recovery teardown, and the unknown create outcome stays visible. FleetGuard then uses run-labeled provider inventory plus boat `fleetguard.job-id` and `fleetguard.sequence` labels to identify the allocation, place it in the visible machine ledger, and request stop.
+A create is recorded before the provider request is invoked. If the process exits while that request is in flight, restart recovery does not retry it blindly. The job is conservatively marked `failed`, admissions remain frozen through recovery teardown, and the unknown create outcome stays visible. Limani then uses run-labeled provider inventory plus boat `limani.job-id` and `limani.sequence` labels to identify the allocation, place it in the visible machine ledger, and request stop.
 
 Recovery is intentionally conservative. It does not resume creating demand after a restart. Operator review and reset are required before normal admissions continue.
 
 Remaining boundaries:
 
-- single-process local recovery only; do not run multiple real-mode FleetGuard processes against the same recovery file,
+- single-process local recovery only; do not run multiple real-mode Limani processes against the same recovery file,
 - use production `next start` for real smoke tests, not hot-reloading development mode,
 - offline runtime and cost accrual are not reconstructed precisely,
 - unknown create outcomes cannot be proven absent solely from local state; provider inventory remains authoritative,

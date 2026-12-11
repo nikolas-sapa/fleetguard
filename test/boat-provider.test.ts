@@ -41,10 +41,10 @@ test("boat create sends documented sandbox request shape", async () => {
     ttlSeconds: 120,
     noEnv: true,
     labels: {
-      "fleetguard.job-id": "job_test",
-      "fleetguard.user-id": "test-user",
-      "fleetguard.rogue": "false",
-      "fleetguard.sequence": "1",
+      "limani.job-id": "job_test",
+      "limani.user-id": "test-user",
+      "limani.rogue": "false",
+      "limani.sequence": "1",
     },
   });
 });
@@ -58,7 +58,7 @@ test("boat status parses state and stop operation metadata", async () => {
       state: "archiving",
       error: null,
       stop: { id: "stop_test", status: "pending" },
-      labels: { "fleetguard.job-id": "job_test" },
+      labels: { "limani.job-id": "job_test" },
     },
   });
   const provider = new BoatProvider({ apiKey: "boat_test_key", fetchImplementation });
@@ -67,7 +67,7 @@ test("boat status parses state and stop operation metadata", async () => {
 
   assert.equal(status.state, "archiving");
   assert.deepEqual(status.stop, { id: "stop_test", status: "pending" });
-  assert.equal(status.labels["fleetguard.job-id"], "job_test");
+  assert.equal(status.labels["limani.job-id"], "job_test");
 });
 
 test("boat list fails closed on malformed response shape", async () => {
@@ -88,7 +88,7 @@ test("boat create labels allocations with a unique run id", async () => {
   await provider.create(machineRequest());
 
   const body = bodies[0] as { labels?: Record<string, string> };
-  assert.equal(body.labels?.["fleetguard.run-id"], "run-test-123");
+  assert.equal(body.labels?.["limani.run-id"], "run-test-123");
 });
 
 test("boat list follows cursor pagination and sends repeated label filters", async () => {
@@ -98,23 +98,23 @@ test("boat list follows cursor pagination and sends repeated label filters", asy
     if (urls.length === 1) {
       return Response.json({
         ok: true,
-        sandboxes: [{ id: "bx_one", state: "ready", labels: { "fleetguard.run-id": "run-test-123" } }],
+        sandboxes: [{ id: "bx_one", state: "ready", labels: { "limani.run-id": "run-test-123" } }],
         pageInfo: { hasMore: true, nextCursor: "cursor-2", limit: 200 },
       });
     }
     return Response.json({
       ok: true,
-      sandboxes: [{ id: "bx_two", state: "archived", labels: { "fleetguard.run-id": "run-test-123" } }],
+      sandboxes: [{ id: "bx_two", state: "archived", labels: { "limani.run-id": "run-test-123" } }],
       pageInfo: { hasMore: false, nextCursor: null, limit: 200 },
     });
   };
   const provider = new BoatProvider({ apiKey: "boat_test_key", fetchImplementation });
 
-  const sandboxes = await provider.listSandboxes({ labels: { "fleetguard.run-id": "run-test-123" } });
+  const sandboxes = await provider.listSandboxes({ labels: { "limani.run-id": "run-test-123" } });
 
   assert.equal(sandboxes.length, 2);
   assert.equal(urls.length, 2);
-  assert.match(urls[0] ?? "", /label=fleetguard\.run-id%3Drun-test-123/);
+  assert.match(urls[0] ?? "", /label=limani\.run-id%3Drun-test-123/);
   assert.match(urls[0] ?? "", /include=labels/);
   assert.match(urls[1] ?? "", /cursor=cursor-2/);
 });

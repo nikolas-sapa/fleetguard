@@ -168,11 +168,11 @@ function stringRecord(value: unknown): Record<string, string> {
 function requestLabels(request: CreateMachineRequest, runId: string | undefined): Record<string, string> {
   const labels: Record<string, string> = {};
   const candidates: Record<string, string> = {
-    "fleetguard.job-id": request.jobId,
-    "fleetguard.user-id": request.userId,
-    "fleetguard.rogue": request.rogue ? "true" : "false",
-    "fleetguard.sequence": String(request.sequence),
-    ...(runId ? { "fleetguard.run-id": runId } : {}),
+    "limani.job-id": request.jobId,
+    "limani.user-id": request.userId,
+    "limani.rogue": request.rogue ? "true" : "false",
+    "limani.sequence": String(request.sequence),
+    ...(runId ? { "limani.run-id": runId } : {}),
   };
 
   for (const [key, value] of Object.entries(candidates)) {
@@ -347,7 +347,7 @@ export class BoatProvider implements SandboxProvider {
         message: "BoatProvider cannot reconcile run inventory without runId.",
       });
     }
-    return this.listSandboxes({ labels: { "fleetguard.run-id": this.runId }, maxPages: 20 });
+    return this.listSandboxes({ labels: { "limani.run-id": this.runId }, maxPages: 20 });
   }
 
   private async createOnce(request: CreateMachineRequest, idempotencyKey: string): Promise<{ externalId: string }> {

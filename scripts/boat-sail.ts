@@ -80,7 +80,7 @@ function optionNumber(name: string, fallback: number) {
 }
 
 const loop = process.argv.includes("--loop");
-const once = process.argv.includes("--once") || process.env.CI === "true" || process.env.FLEETGUARD_NO_MOTION === "1";
+const once = process.argv.includes("--once") || process.env.CI === "true" || process.env.LIMANI_NO_MOTION === "1";
 const durationSeconds = optionNumber("duration", 8);
 const size = Math.max(6, Math.min(20, Math.round(optionNumber("size", 14))));
 const baseMatrix = boatMatrixFor(size);
@@ -174,7 +174,7 @@ function render(frame: number) {
     }
   }
 
-  const status = ` FleetGuard sail check · exact Boat glyph · mock-safe animation · Ctrl+C to exit `;
+  const status = ` Limani sail check · exact Boat glyph · mock-safe animation · Ctrl+C to exit `;
   const statusLine = colorize(waveCyan, status.padEnd(Math.min(terminalWidth, status.length + 2), " ").slice(0, terminalWidth));
   return `${scene.map((line) => line.join("")).join("\n")}\n${statusLine}`;
 }

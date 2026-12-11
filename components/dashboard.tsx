@@ -21,7 +21,7 @@ async function responseError(response: Response, prefix: string) {
 async function sendAction(action: FleetAction, operatorToken: string) {
   const response = await fetch("/api/action", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(operatorToken ? { "x-fleetguard-token": operatorToken } : {}) },
+    headers: { "Content-Type": "application/json", ...(operatorToken ? { "x-limani-token": operatorToken } : {}) },
     body: JSON.stringify({ action }),
   });
   if (!response.ok) throw new Error(await responseError(response, "action failed"));
@@ -86,7 +86,7 @@ export function Dashboard() {
   const [snapshot, setSnapshot] = useState<FleetSnapshot | null>(null);
   const [pending, setPending] = useState<FleetAction | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
-  const [operatorToken, setOperatorToken] = useState(() => typeof window === "undefined" ? "" : window.localStorage.getItem("fleetguard.operator-token") ?? "");
+  const [operatorToken, setOperatorToken] = useState(() => typeof window === "undefined" ? "" : window.localStorage.getItem("limani.operator-token") ?? "");
   const [showToken, setShowToken] = useState(false);
   const [booted, setBooted] = useState(false);
   const [pollMs, setPollMs] = useState(500);
@@ -155,7 +155,7 @@ export function Dashboard() {
         <div className="brand-lockup">
           <div className="brand-sigil" aria-hidden="true"><BoatGlyph size={4} pixel={4} tone="bright" /></div>
           <div>
-            <div className="brand-name">fleetguard</div>
+            <div className="brand-name">limani</div>
             <div className="brand-subtitle">tidal ledger · unofficial boat control plane</div>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function Dashboard() {
                 title="Operator token for authenticated fleet mutations"
                 onChange={(event) => {
                   setOperatorToken(event.target.value);
-                  window.localStorage.setItem("fleetguard.operator-token", event.target.value);
+                  window.localStorage.setItem("limani.operator-token", event.target.value);
                 }}
                 placeholder="operator token"
                 autoComplete="off"
@@ -195,14 +195,14 @@ export function Dashboard() {
             <div className="kicker">quota-aware admission · hard caps · lifecycle evidence</div>
             <h1 id="command-title" className="command-title">fleet control for agent computers.</h1>
             <p className="command-copy">
-              FleetGuard sits between customer jobs and Boat. It paces starts, caps blast radius, stops runaway CI loops, tracks lifecycle state, and leaves an audit receipt.
+              Limani sits between customer jobs and Boat. It paces starts, caps blast radius, stops runaway CI loops, tracks lifecycle state, and leaves an audit receipt.
             </p>
           </div>
         </div>
 
         <aside className="invariant-panel" aria-label="safety invariants">
           <div className="panel-heading">
-            <span>fleetguard@control ~ % <span className="term-cursor" aria-hidden="true">▮</span></span>
+            <span>limani@control ~ % <span className="term-cursor" aria-hidden="true">▮</span></span>
             <span>invariants</span>
           </div>
           <div className="invariant-lines">
@@ -284,7 +284,7 @@ export function Dashboard() {
           <span>one-machine live lifecycle verified</span>
           <span>cost and loss avoidance modelled, not measured</span>
         </div>
-        <div>fleetguard is an evidence-first unofficial ecosystem artifact</div>
+        <div>limani is an evidence-first unofficial ecosystem artifact</div>
       </footer>
     </main>
   );

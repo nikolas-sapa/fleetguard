@@ -6,7 +6,7 @@ export default function FleetLoading({ error }: { error?: string | null }) {
       <div className="loading-dither" aria-hidden="true" />
       <section className="loading-card" aria-live="polite">
         <div className="loading-topline">
-          <span>fleetguard boot</span>
+          <span>limani boot</span>
           <span>reading tide tables</span>
         </div>
         <h1 className="loading-title">raising the fleet ledger</h1>

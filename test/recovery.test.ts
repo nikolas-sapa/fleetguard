@@ -81,7 +81,7 @@ function smokeJob() {
 }
 
 test("file persistence saves and reloads validated recovery state", () => {
-  const directory = mkdtempSync(join(tmpdir(), "fleetguard-recovery-"));
+  const directory = mkdtempSync(join(tmpdir(), "limani-recovery-"));
   const file = join(directory, "recovery.json");
   const persistence = new FileFleetPersistence(file);
   const state: FleetPersistedState = {
@@ -164,8 +164,8 @@ test("interrupted in-flight create restores as unknown and inventory identifies 
     id: "bx_orphaned_create",
     state: "ready",
     labels: {
-      "fleetguard.job-id": interrupted.jobId,
-      "fleetguard.sequence": String(interrupted.sequence),
+      "limani.job-id": interrupted.jobId,
+      "limani.sequence": String(interrupted.sequence),
     },
   }];
   recovered.start();

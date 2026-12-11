@@ -11,7 +11,7 @@ class InventoryFake implements SandboxProvider {
   }
   async stop(): Promise<void> {}
   async listSandboxes(): Promise<{ id: string; state: string; labels: Record<string, string> }[]> {
-    return this.states.map((state, index) => ({ id: `bx_${index}`, state, labels: { "fleetguard.run-id": "run-test" } }));
+    return this.states.map((state, index) => ({ id: `bx_${index}`, state, labels: { "limani.run-id": "run-test" } }));
   }
 }
 

@@ -23,7 +23,7 @@ function operatorAuthorized(request: Request) {
   const expected = process.env.FLEET_OPERATOR_TOKEN;
   if (!expected) return true;
   const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null;
-  return tokenMatches(request.headers.get("x-fleetguard-token") ?? bearer, expected);
+  return tokenMatches(request.headers.get("x-limani-token") ?? bearer, expected);
 }
 
 function validAction(value: unknown): value is Action {

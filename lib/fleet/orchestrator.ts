@@ -474,8 +474,8 @@ export class FleetOrchestrator {
           if (state === "archived" || state === "cancelled") continue;
           if (this.machines.has(sandbox.id)) continue;
           const labels = sandbox.labels ?? {};
-          const labeledJobId = labels["fleetguard.job-id"];
-          const labeledSequence = Number(labels["fleetguard.sequence"]);
+          const labeledJobId = labels["limani.job-id"];
+          const labeledSequence = Number(labels["limani.sequence"]);
           const attemptKey = labeledJobId && Number.isInteger(labeledSequence) ? `${labeledJobId}:${labeledSequence}` : undefined;
           if (attemptKey && this.inFlightCreates.has(attemptKey)) continue;
           const recoveredCreate = attemptKey ? this.unknownCreateOutcomes.get(attemptKey) : undefined;

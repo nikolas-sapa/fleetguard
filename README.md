@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="docs/assets/fleetguard-hero.png" alt="FleetGuard mock incident replay showing a pixel sailboat, runaway machine demand, admission blocking, and kill-switch containment." width="100%" />
+  <img src="docs/assets/limani-hero.png" alt="Limani mock incident replay showing a pixel sailboat, runaway machine demand, admission blocking, and kill-switch containment." width="100%" />
   <p><em>Illustrated mock incident replay. Operational proof comes from dashboard state, tests, and evidence rules.</em></p>
 
-  <h1>FleetGuard</h1>
+  <h1>Limani</h1>
 
   <p><strong>Fleet operations with a kill switch.</strong></p>
 
@@ -12,25 +12,25 @@
   </p>
 
   <p>
-    <a href="https://github.com/nikolas-sapa/fleetguard/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nikolas-sapa/fleetguard/actions/workflows/ci.yml/badge.svg" /></a>
+    <a href="https://github.com/nikolas-sapa/limani/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nikolas-sapa/limani/actions/workflows/ci.yml/badge.svg" /></a>
     <img alt="Node 20+" src="https://img.shields.io/badge/node-%3E%3D20.9-006bff" />
     <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-59c2ff" />
   </p>
 </div>
 
 > [!NOTE]
-> **Proof boundary:** one small live boat sandbox completed create → stop → terminal `archived` state → cleanup verification. [Evidence](docs/evidence/2026-12-11-boat-smoke.md) Scale demonstrations run locally by design; FleetGuard does not use boat infrastructure for chaos, load, scale, or quota testing.
+> **Proof boundary:** one small live boat sandbox completed create → stop → terminal `archived` state → cleanup verification. [Evidence](docs/evidence/2026-12-11-boat-smoke.md) Scale demonstrations run locally by design; Limani does not use boat infrastructure for chaos, load, scale, or quota testing.
 
 ## The incident in one line
 
-A broken CI loop requests **96 machines**. FleetGuard admits **7**, blocks **89 before allocation**, trips the kill switch, stops rogue workers, and writes the incident into an audit-style event ledger.
+A broken CI loop requests **96 machines**. Limani admits **7**, blocks **89 before allocation**, trips the kill switch, stops rogue workers, and writes the incident into an audit-style event ledger.
 
 | Requested | Admitted | Blocked | Scale evidence |
 | ---: | ---: | ---: | --- |
 | 96 | 7 | 89 | mock-only, zero provider calls |
 
 <div align="center">
-  <img src="docs/assets/dashboard-incident.png" alt="FleetGuard dashboard after the contained incident: kill switch tripped, 96 requested, 7 admitted, 89 blocked, rogue machines stopped in the machine ocean, and the job queue marked killed." width="100%" />
+  <img src="docs/assets/dashboard-incident.png" alt="Limani dashboard after the contained incident: kill switch tripped, 96 requested, 7 admitted, 89 blocked, rogue machines stopped in the machine ocean, and the job queue marked killed." width="100%" />
   <p><em>The dashboard after containment: kill switch tripped, admissions frozen, rogue machines stopped, every request accounted for.</em></p>
 </div>
 
@@ -38,7 +38,7 @@ The real boat path is intentionally boring: one small VM, short TTL, explicit st
 
 ## Why this exists
 
-AI agents and CI systems can create compute faster than humans can notice mistakes. boat provides the sandbox primitive. FleetGuard explores the customer-side operating layer around it:
+AI agents and CI systems can create compute faster than humans can notice mistakes. boat provides the sandbox primitive. Limani explores the customer-side operating layer around it:
 
 - admission control before allocation
 - rolling create-request pacing
@@ -49,7 +49,7 @@ AI agents and CI systems can create compute faster than humans can notice mistak
 - audit-style operational events
 - conservative restart recovery for real-provider operations
 
-FleetGuard is not a boat product, is not affiliated with boat or Dedale AI, Corp., and does not claim production readiness.
+Limani is not a boat product, is not affiliated with boat or Dedale AI, Corp., and does not claim production readiness.
 
 ## Quickstart
 
@@ -180,7 +180,7 @@ Real mode is explicit, local-only, and production-server-only. It requires:
 - `FLEET_RUN_ID`
 - `npm run build && npm run start`
 
-Real mode is refused in hot-reloading development mode. A same-host instance lock refuses a second real-mode FleetGuard process while the first owns the lock.
+Real mode is refused in hot-reloading development mode. A same-host instance lock refuses a second real-mode Limani process while the first owns the lock.
 
 The gated smoke harness is:
 
@@ -205,7 +205,7 @@ Cost accrual uses hard-coded demonstration inputs: `small` at $0.018/hour and `d
 - Live evidence is limited to one small sandbox create/stop/archive/cleanup lifecycle. Scale, chaos, concurrency, performance, and cost behavior remain unverified against live boat infrastructure.
 - Scale and chaos evidence remains mock-only.
 - Real-provider recovery is same-host single-process recovery, not distributed coordination.
-- Boat create retries use stable provider idempotency keys, but FleetGuard does not claim end-to-end exactly-once infrastructure.
+- Boat create retries use stable provider idempotency keys, but Limani does not claim end-to-end exactly-once infrastructure.
 - `GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata.
 - Mutation actions accept one local operator token. There is no multi-user authentication or tenant isolation.
 - Cost and loss-avoidance values in the scale demo are modeled simulation values, not measured boat costs.

@@ -2,7 +2,7 @@
 
 Status: narrow CLI smoke evidence collected on 2026-12-11. The adapter completed one small authenticated lifecycle: inventory preflight, create, stop request, terminal `archived` state, and run-label cleanup verification. Evidence is recorded in `docs/evidence/2026-12-11-boat-smoke.md`. This is not scale, chaos, concurrency, performance, cost, or production-readiness evidence. Broader real-provider orchestrator use remains gated pending human review and the remaining contract/safety gates in this plan.
 
-The application remains mock-only by default. Real mode requires explicit `FLEET_PROVIDER=boat`, `BOAT_API_KEY`, `FLEET_OPERATOR_TOKEN`, and a fresh explicit `FLEET_RUN_ID`. In real mode FleetGuard applies tighter trial-safe policy constants: maximum 2 concurrent machines, 2 starts per minute, per-job cap 2, and chaos simulation refusal.
+The application remains mock-only by default. Real mode requires explicit `FLEET_PROVIDER=boat`, `BOAT_API_KEY`, `FLEET_OPERATOR_TOKEN`, and a fresh explicit `FLEET_RUN_ID`. In real mode Limani applies tighter trial-safe policy constants: maximum 2 concurrent machines, 2 starts per minute, per-job cap 2, and chaos simulation refusal.
 
 This is a minimal integration proof. It is not a scale test, load test, quota probe, performance benchmark, or production readiness assessment.
 
@@ -36,7 +36,7 @@ Prove only the narrow adapter path:
 
 1. Authenticate with boat through the adapter.
 2. Create one small VM with a short TTL.
-3. Observe provider and FleetGuard lifecycle state.
+3. Observe provider and Limani lifecycle state.
 4. Stop the VM explicitly.
 5. Confirm provider-side cleanup.
 6. Optionally repeat with exactly two concurrent small VMs to confirm the maximum concurrency 2 configuration.
@@ -50,13 +50,13 @@ No other claims are in scope.
 | Machine count | No more than two machines created in any run. Never more than two active machines. |
 | Machine size | Use `small`. Use `default` only if `small` is unavailable and the operator explicitly approves the substitution before starting. |
 | TTL | Use the shortest TTL supported by the adapter. Target 120 seconds. Hard maximum 300 seconds. |
-| Concurrency | FleetGuard maximum concurrency must be 2 or lower. |
+| Concurrency | Limani maximum concurrency must be 2 or lower. |
 | Test type | Smoke test only. No scale, load, burst, chaos, retry-storm, or quota-discovery testing. |
 | Cleanup | Explicit stop first. TTL is only a backstop. |
 | Evidence | Capture before, during, and after state. Redact secrets and account identifiers. |
 | Cost | Record only directly observed provider cost or runtime data if available. Do not extrapolate. |
 
-If any guardrail cannot be enforced, do not run the test. The TTL and concurrency values here are FleetGuard test constraints, not boat recommendations.
+If any guardrail cannot be enforced, do not run the test. The TTL and concurrency values here are Limani test constraints, not boat recommendations.
 
 ## Preconditions
 
@@ -66,8 +66,8 @@ Complete every item before creating any real machine.
 - [ ] Adapter implements create, stop, and provider status or list lookup.
 - [ ] Adapter failure paths do not retry in an unbounded loop.
 - [ ] The scale-demo policy constants have been replaced or explicitly overridden for the real test.
-- [ ] FleetGuard per-job concurrency is configured at 2 or lower.
-- [ ] FleetGuard global machine ceiling is configured at 2 or lower for this test.
+- [ ] Limani per-job concurrency is configured at 2 or lower.
+- [ ] Limani global machine ceiling is configured at 2 or lower for this test.
 - [ ] Rolling starts are limited to no more than 2 per minute for this test.
 - [ ] TTL is set explicitly on every create request.
 - [ ] Test machine naming or tagging includes a unique run identifier.
@@ -75,13 +75,13 @@ Complete every item before creating any real machine.
 - [ ] `BOAT_API_KEY` is present in the local environment. Record only that the variable exists, never its value.
 - [ ] `BOAT_API_BASE` is either unset or intentionally set. Record only whether it is set, never sensitive endpoint details if they are private.
 - [ ] Credentials are dedicated test credentials with the least privilege boat supports.
-- [ ] Operator knows how to stop or delete a machine through boat independently of FleetGuard.
+- [ ] Operator knows how to stop or delete a machine through boat independently of Limani.
 - [ ] Operator has provider console or API access for cleanup verification.
 - [ ] A human-approved cost ceiling has been written into the local test notes.
 - [ ] A rollback owner and test timestamp are recorded.
 - [ ] Mock-provider rehearsal of the same sequence has passed immediately before the real test.
 - [x] Real mode is refused outside production `next start`; hot-reloading `next dev` cannot start the real provider path.
-- [x] Exactly one same-host FleetGuard real-mode process can own `.fleetguard/instance.lock` and `.fleetguard/recovery.json`.
+- [x] Exactly one same-host Limani real-mode process can own `.limani/instance.lock` and `.limani/recovery.json`.
 - [ ] The same explicit `FLEET_RUN_ID` remains unchanged until `verify_cleanup` passes.
 - [ ] The operator has reviewed the documented absence of create cancellation and accepts containment-through-inventory as the compensating control.
 
@@ -96,9 +96,9 @@ evidence/YYYY-MM-DD-real-boat-smoke/
   00-context.txt
   01-preflight-provider-state.txt
   02-test-run-transcript.txt
-  03-fleetguard-state-before.json
-  04-fleetguard-state-during.json
-  05-fleetguard-state-after.json
+  03-limani-state-before.json
+  04-limani-state-during.json
+  05-limani-state-after.json
   06-provider-state-during.txt
   07-provider-state-after-cleanup.txt
   08-cost-or-runtime-observation.txt
@@ -129,7 +129,7 @@ mkdir -p "$EVIDENCE_DIR"
   date -u
   env | awk -F= '/^(BOAT|FLEET)_/ { print $1 }'
 } > "$EVIDENCE_DIR/00-context.txt"
-curl -sS http://localhost:3000/api/state > "$EVIDENCE_DIR/03-fleetguard-state-before.json"
+curl -sS http://localhost:3000/api/state > "$EVIDENCE_DIR/03-limani-state-before.json"
 ```
 
 Use the same evidence directory for every subsequent file. Redact before sharing or publishing anything.
@@ -156,18 +156,18 @@ Purpose: prove the minimum real integration path.
 Exact sequence:
 
 1. Record UTC start time.
-2. Configure FleetGuard for:
+2. Configure Limani for:
    - machine size: `small` unless the approved substitution rule applies,
    - TTL: target 120 seconds, never above 300 seconds,
    - maximum concurrency: 1 for this test case,
    - unique test run identifier in the machine name or tags.
 3. Submit demand for exactly one machine.
-4. Capture the FleetGuard admission decision and job ID.
+4. Capture the Limani admission decision and job ID.
 5. Capture the provider machine ID immediately after create. Redact only sensitive account fields, not lifecycle fields.
 6. Poll provider state until the machine reaches the expected active state or the adapter reports failure.
-7. Confirm FleetGuard machine state and provider machine state describe the same lifecycle progression.
+7. Confirm Limani machine state and provider machine state describe the same lifecycle progression.
 8. Record elapsed create time as an observation for this single run only. Do not generalize it.
-9. Explicitly call stop through FleetGuard or the adapter.
+9. Explicitly call stop through Limani or the adapter.
 10. Capture the stop request result.
 11. Poll provider state until the machine is stopped, deleted, or absent according to boat semantics.
 12. Confirm the machine no longer appears as active in the provider-side list or status view.
@@ -181,7 +181,7 @@ Pass criteria:
 - No second machine was created.
 - Explicit stop completed.
 - Provider-side state confirmed cleanup.
-- FleetGuard terminal state matched provider terminal state.
+- Limani terminal state matched provider terminal state.
 - Evidence packet contains before, during, and after records.
 
 Fail the test if cleanup cannot be confirmed, even if create and stop appeared successful locally.
@@ -202,7 +202,7 @@ Exact sequence:
 6. Confirm both machines carry the short TTL.
 7. Explicitly stop both machines.
 8. Confirm provider-side cleanup for both machine IDs.
-9. Capture final provider list or status output and FleetGuard state.
+9. Capture final provider list or status output and Limani state.
 
 Pass criteria:
 
@@ -222,7 +222,7 @@ Stop immediately and move to cleanup if any condition occurs:
 - A machine larger than `small` appears without prior written approval for `default`.
 - TTL is missing or exceeds the approved maximum.
 - Adapter retries appear unbounded or begin repeating create calls.
-- FleetGuard and provider state diverge materially.
+- Limani and provider state diverge materially.
 - Stop calls fail or return ambiguous results.
 - Provider authentication or permission behavior is unexpected.
 - The operator cannot access provider-side cleanup verification.
@@ -247,7 +247,7 @@ Cleanup is part of the test. A test is not complete, and cannot be marked passed
 8. Confirm zero active test machines remain.
 9. If tagging or filtering is unavailable, inspect the full provider machine list manually and record why the result is trustworthy.
 10. Capture final provider evidence in `07-provider-state-after-cleanup.txt`.
-11. Capture final FleetGuard `/api/state` in `05-fleetguard-state-after.json`.
+11. Capture final Limani `/api/state` in `05-limani-state-after.json`.
 12. Remove local credential material from the shell or local environment after evidence capture.
 13. Revoke or rotate the dedicated test credential if it is no longer needed.
 14. Write `09-cleanup-attestation.txt` with:
@@ -271,7 +271,7 @@ Required:
 - [ ] Environment variable names present, never values.
 - [ ] Machine size, TTL, and concurrency configuration.
 - [ ] Unique test run identifier.
-- [ ] FleetGuard state before, during, and after.
+- [ ] Limani state before, during, and after.
 - [ ] Provider state before, during, and after.
 - [ ] Explicit stop evidence for every created machine.
 - [ ] Final provider-side zero-active confirmation.
@@ -324,9 +324,9 @@ A pass means only this: the reviewed adapter completed a minimal authenticated l
 After credentials exist locally and human review approves the remaining gates, the intended first live execution is:
 
 ```bash
-cd /Users/nikolassapalidis/Developer/fleetguard
+cd /Users/nikolassapalidis/Developer/limani
 export BOAT_API_KEY='set-locally-never-commit'
-export FLEET_RUN_ID="fleetguard-smoke-$(date +%Y%m%d-%H%M%S)"
+export FLEET_RUN_ID="limani-smoke-$(date +%Y%m%d-%H%M%S)"
 export FLEET_OPERATOR_TOKEN='set-a-local-token-at-least-16-chars'
 npm run boat:smoke
 ```

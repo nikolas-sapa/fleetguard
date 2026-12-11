@@ -67,13 +67,13 @@ export class FleetProcessLock {
           return lock;
         }
         if (existing && fresh && processAlive(existing.pid)) {
-          throw new Error(`Another FleetGuard real-provider process already owns ${filePath} (pid ${existing.pid}). Refusing multi-instance real operation.`);
+          throw new Error(`Another Limani real-provider process already owns ${filePath} (pid ${existing.pid}). Refusing multi-instance real operation.`);
         }
         const stalePath = `${filePath}.stale.${Date.now()}.${process.pid}`;
         renameSync(filePath, stalePath);
       }
     }
-    throw new Error(`Could not acquire FleetGuard process lock at ${filePath}.`);
+    throw new Error(`Could not acquire Limani process lock at ${filePath}.`);
   }
 
   private contents(): LockContents {

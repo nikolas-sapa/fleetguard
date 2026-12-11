@@ -1,4 +1,4 @@
-# FleetGuard 90-Second Demo Script
+# Limani 90-Second Demo Script
 
 Purpose: a tight narration outline for a public artifact video. Tone: sharp, organized, credible. Do not editorialize about boat. Keep the provider boundary explicit. The narration is approximately 210 words, a workable pace for a 90-second cut with visual pauses.
 
@@ -10,7 +10,7 @@ Purpose: a tight narration outline for a public artifact video. Tone: sharp, org
 
 **Narration:**
 
-“FleetGuard is an unofficial control-plane demo for boat cloud sandboxes. boat provides compute primitives. FleetGuard shows customer-side policy, observability, and containment.”
+“Limani is an unofficial control-plane demo for boat cloud sandboxes. boat provides compute primitives. Limani shows customer-side policy, observability, and containment.”
 
 ### 0:08-0:18: Architecture and boundary
 
@@ -66,7 +66,7 @@ Purpose: a tight narration outline for a public artifact video. Tone: sharp, org
 
 **Narration:**
 
-“FleetGuard is not production software. It is a clear operations artifact with a respectful boat boundary and a blocked, carefully gated minimal test path.”
+“Limani is not production software. It is a clear operations artifact with a respectful boat boundary and a blocked, carefully gated minimal test path.”
 
 ## Shot checklist
 

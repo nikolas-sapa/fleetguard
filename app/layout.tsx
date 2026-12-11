@@ -8,7 +8,7 @@ const display = Funnel_Display({ subsets: ["latin"], variable: "--font-display-n
 const plex = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-next" });
 
 export const metadata: Metadata = {
-  title: "FleetGuard — unofficial demo for Boat sandboxes",
+  title: "Limani — unofficial demo for Boat sandboxes",
   description: "Customer-side quota admission, runaway kill switch, lifecycle tracking, and audit receipts for agent VM fleet demos.",
 };
 

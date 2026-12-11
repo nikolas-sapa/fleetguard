@@ -57,7 +57,7 @@ const height = 24;
 const matrix = boatMatrixFor(6);
 const boatH = matrix.length;
 const boatW = Math.max(...matrix.map((row) => row.length));
-const noMotion = process.argv.includes("--no-motion") || process.env.FLEETGUARD_NO_MOTION === "1";
+const noMotion = process.argv.includes("--no-motion") || process.env.LIMANI_NO_MOTION === "1";
 const once = process.argv.includes("--once") || noMotion || process.env.CI === "true" || !process.stdout.isTTY;
 const loop = process.argv.includes("--loop");
 const durationSeconds = optionNumber("duration", 6);
@@ -129,7 +129,7 @@ function waves(grid: Cell[][], frame: number, top = 19) {
   }
 }
 function header(grid: Cell[][], title: string, detail: string, stateColor = palette.cyan) {
-  text(grid, 2, 0, "FLEETGUARD · MOCK INCIDENT REPLAY · NO PROVIDER CALLS", palette.muted);
+  text(grid, 2, 0, "LIMANI · MOCK INCIDENT REPLAY · NO PROVIDER CALLS", palette.muted);
   text(grid, 2, 1, title.toUpperCase(), stateColor);
   text(grid, 2, 2, detail, palette.text);
   line(grid, 0, width - 1, 3, "─", palette.dim);

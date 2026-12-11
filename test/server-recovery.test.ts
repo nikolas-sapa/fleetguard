@@ -15,7 +15,7 @@ test("server startup preserves restored real-provider state instead of resetting
     FLEET_RUN_ID: process.env.FLEET_RUN_ID,
     NODE_ENV: process.env.NODE_ENV,
   };
-  const directory = mkdtempSync(join(tmpdir(), "fleetguard-server-recovery-"));
+  const directory = mkdtempSync(join(tmpdir(), "limani-server-recovery-"));
   process.chdir(directory);
 
   const now = Date.now();
@@ -73,7 +73,7 @@ test("server startup preserves restored real-provider state instead of resetting
     resetCleanupActive: false,
     teardownActive: false,
   };
-  new FileFleetPersistence(join(directory, ".fleetguard", "recovery.json")).save(state);
+  new FileFleetPersistence(join(directory, ".limani", "recovery.json")).save(state);
 
   process.env.FLEET_PROVIDER = "boat";
   process.env.BOAT_API_KEY = "test-key";
@@ -81,16 +81,16 @@ test("server startup preserves restored real-provider state instead of resetting
   process.env.FLEET_RUN_ID = "server-recovery-test";
   (process.env as Record<string, string | undefined>).NODE_ENV = "production";
 
-  const globals = globalThis as { __fleetguard?: { stop(): void; wasRestored(): boolean; snapshot(): { machines: unknown[]; recovery: { restored: boolean } } }; __fleetguardVersion?: string; __fleetguardProcessLock?: { release(): void } };
-  delete globals.__fleetguard;
-  delete globals.__fleetguardVersion;
+  const globals = globalThis as { __limani?: { stop(): void; wasRestored(): boolean; snapshot(): { machines: unknown[]; recovery: { restored: boolean } } }; __limaniVersion?: string; __limaniProcessLock?: { release(): void } };
+  delete globals.__limani;
+  delete globals.__limaniVersion;
 
   t.after(() => {
-    globals.__fleetguard?.stop();
-    delete globals.__fleetguard;
-    delete globals.__fleetguardVersion;
-    globals.__fleetguardProcessLock?.release();
-    delete globals.__fleetguardProcessLock;
+    globals.__limani?.stop();
+    delete globals.__limani;
+    delete globals.__limaniVersion;
+    globals.__limaniProcessLock?.release();
+    delete globals.__limaniProcessLock;
     process.chdir(originalCwd);
     for (const [key, value] of Object.entries(originalEnv)) {
       if (value === undefined) delete process.env[key];

@@ -6,7 +6,7 @@ This evidence proves only that the implemented Boat adapter could authenticate, 
 
 ## Run identity
 
-- Run id: `fleetguard-smoke-20261211-113614`
+- Run id: `limani-smoke-20261211-113614`
 - Sandbox id: `bx_jbhkhgex`
 - Size: `small`
 - TTL: 120 seconds
@@ -16,7 +16,7 @@ This evidence proves only that the implemented Boat adapter could authenticate, 
 ## Redacted terminal evidence
 
 ```text
-boat smoke: run fleetguard-smoke-20261211-113614, one small sandbox, ttl 120s, no chaos/load/scale
+boat smoke: run limani-smoke-20261211-113614, one small sandbox, ttl 120s, no chaos/load/scale
 preflight: pass
   ok inventory_read: provider inventory read succeeded with limit=1
   ok run_label_filter: unique-run inventory filter succeeded, 1 existing allocations matched
@@ -25,7 +25,7 @@ cleanup verification: pass · provider inventory confirms 1 run-labeled sandboxe
 {
   "startedAt": "2026-12-11T10:53:11.287Z",
   "finishedAt": "2026-12-11T10:53:12.031Z",
-  "runId": "fleetguard-smoke-20261211-113614",
+  "runId": "limani-smoke-20261211-113614",
   "sandboxId": "bx_jbhkhgex",
   "state": "archived",
   "cleanupOk": true,

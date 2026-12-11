@@ -42,7 +42,7 @@ export async function runReadOnlyPreflight(provider: SandboxProvider, runId: str
   }
 
   try {
-    const matches = await inventory.listSandboxes({ labels: { "fleetguard.run-id": runId }, maxPages: 20 });
+    const matches = await inventory.listSandboxes({ labels: { "limani.run-id": runId }, maxPages: 20 });
     checks.push({ name: "run_label_filter", ok: true, detail: `unique-run inventory filter succeeded, ${matches.length} existing allocations matched` });
   } catch (error) {
     checks.push({ name: "run_label_filter", ok: false, detail: errorMessage(error) });
@@ -65,7 +65,7 @@ export async function verifyRunCleanup(provider: SandboxProvider, runId: string,
   }
 
   try {
-    const matches = await inventory.listSandboxes({ labels: { "fleetguard.run-id": runId }, maxPages: 20 });
+    const matches = await inventory.listSandboxes({ labels: { "limani.run-id": runId }, maxPages: 20 });
     const unresolved = matches
       .filter((sandbox) => sandbox.state !== "archived" && sandbox.state !== "cancelled")
       .map((sandbox) => ({ id: sandbox.id, state: sandbox.state }));

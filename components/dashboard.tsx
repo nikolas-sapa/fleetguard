@@ -249,7 +249,11 @@ export function Dashboard() {
             <button type="button" className="control-button ghost" onClick={() => void run("reset")} disabled={pending !== null} title="stop current machines, confirm cleanup, then clear the local ledger">
               {pending === "reset" ? "resetting…" : "reset ledger"}
             </button>
-            <div className="control-note">teardown preserves evidence · reset clears after confirmed cleanup</div>
+            <div className="control-note">
+              {admissionsFrozen
+                ? "admissions are frozen because the kill switch tripped — reset the ledger to re-arm the fleet"
+                : "teardown preserves evidence · reset clears after confirmed cleanup"}
+            </div>
           </div>
       </section>
 

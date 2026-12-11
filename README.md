@@ -22,7 +22,7 @@
 > Live proof: one small boat sandbox completed create → stop → terminal `archived` state → run-label cleanup verification. [Evidence](docs/evidence/2026-12-11-boat-smoke.md)
 
 > [!IMPORTANT]
-> Scale and chaos remain mock-only. The live proof covers one small sandbox lifecycle only, not scale, concurrency, performance, cost efficiency, or production readiness.
+> Scale demonstrations are local by design. Live proof is intentionally limited to one respectful sandbox lifecycle; FleetGuard does not use boat infrastructure for chaos, load, scale, or quota testing.
 
 ## The incident in one line
 

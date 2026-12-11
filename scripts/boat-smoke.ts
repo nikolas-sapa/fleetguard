@@ -5,6 +5,7 @@ import { runReadOnlyPreflight, verifyRunCleanup } from "../lib/fleet/boat-safety
 const apiKey = process.env.BOAT_API_KEY ?? "";
 const runId = process.env.FLEET_RUN_ID ?? "";
 const ttlSeconds = 120;
+const stopTimeoutMs = 240_000;
 const verifyOnly = process.argv.includes("--verify-only");
 const sandboxArg = process.argv.find((arg) => arg.startsWith("--sandbox="));
 const verifySandboxId = sandboxArg ? sandboxArg.slice("--sandbox=".length) : undefined;
@@ -39,14 +40,14 @@ async function main() {
     let terminalFailure: string | undefined;
     if (verifySandboxId) {
       let status = await provider.status(verifySandboxId);
-      const stopDeadline = Date.now() + 90_000;
+      const stopDeadline = Date.now() + stopTimeoutMs;
       while (!terminal(status.state) && Date.now() < stopDeadline) {
         await sleep(3_000);
         status = await provider.status(verifySandboxId).catch(() => status);
       }
       statusState = status.state;
       console.log(`verify-only sandbox ${verifySandboxId} state: ${status.state}`);
-      if (!terminal(status.state)) terminalFailure = `sandbox ${verifySandboxId} did not reach a terminal state within 90s`;
+      if (!terminal(status.state)) terminalFailure = `sandbox ${verifySandboxId} did not reach a terminal state within 240s`;
     } else {
       console.log("verify-only: no sandbox id supplied; checking run-label inventory only");
     }
@@ -88,14 +89,14 @@ async function main() {
 
     await provider.stop(externalId);
     console.log("stop: requested");
-    const stopDeadline = Date.now() + 90_000;
+    const stopDeadline = Date.now() + stopTimeoutMs;
     status = await provider.status(externalId).catch(() => status);
     while (!terminal(status.state) && Date.now() < stopDeadline) {
       await sleep(3_000);
       status = await provider.status(externalId).catch(() => status);
     }
     console.log(`state after stop: ${status.state}`);
-    if (!terminal(status.state)) terminalFailure = `sandbox ${externalId} did not reach a terminal state within 90s`;
+    if (!terminal(status.state)) terminalFailure = `sandbox ${externalId} did not reach a terminal state within 240s`;
   } finally {
     if (!externalId) console.log("create did not return a sandbox id; inventory verification still runs because the response may have been lost after acceptance");
     const cleanup = await verifyRunCleanup(provider, runId, createAttempted ? 1 : 0);

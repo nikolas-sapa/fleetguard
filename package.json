@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "boat:sail": "tsx scripts/boat-sail.ts"
   },
   "engines": {
     "node": ">=20.9.0"

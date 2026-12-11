@@ -68,6 +68,24 @@ npm run lint
 npm run build
 ```
 
+### Terminal sail check
+
+FleetGuard includes a truecolor terminal animation using the same extracted stepped-pixel Boat shape as the dashboard:
+
+```bash
+npm run boat:sail
+```
+
+Useful variants:
+
+```bash
+npm run boat:sail -- --once       # static render, useful for smoke checks
+npm run boat:sail -- --loop       # sail continuously until Ctrl+C
+npm run boat:sail -- --size=16    # larger boat
+```
+
+This is a local visual artifact only. It does not connect to Boat or create infrastructure.
+
 The application stores fleet state in memory. Restarting the dev server or pressing **reset ledger** clears the visible ledger.
 
 ## Demo script

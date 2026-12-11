@@ -119,6 +119,7 @@ The provider boundary is deliberate: fleet policy lives in the orchestrator, whi
 | Real-mode operator gate | Implemented as a local single-operator token requirement. |
 | Run-label inventory reconciliation | Implemented; unknown nonterminal boat sandboxes are discovered and stopped. |
 | Durable local recovery | Implemented for one local real-mode process, including in-flight create records and conservative restart recovery. |
+| Real-mode process fencing | Implemented as a same-host instance lock plus production-only real mode; hot-reloading real mode is refused. |
 | Real boat smoke evidence | Not yet collected. Live integration remains blocked pending human review and the test plan gates. |
 
 ## Terminal sail animation
@@ -138,6 +139,29 @@ npm run boat:sail -- --size=16    # larger boat
 ```
 
 This is a local visual artifact only. It does not connect to boat or create infrastructure.
+
+
+## Terminal incident scenes
+
+Experimental terminal scene renderer:
+
+```bash
+npm run boat:scenes
+```
+
+Run one scene at a time:
+
+```bash
+npm run boat:scenes -- --scene=quota
+npm run boat:scenes -- --scene=burst
+npm run boat:scenes -- --scene=kill
+npm run boat:scenes -- --scene=containment
+npm run boat:scenes -- --scene=ttl
+npm run boat:scenes -- --scene=recovery
+npm run boat:scenes -- --scene=offline
+```
+
+The default `all` mode cycles through quota admission, failure burst, kill switch, containment, TTL cleanup, recovery scan, and provider-offline handling. These are explanatory local mock visualizations, not evidence. Evidence remains API state, automated tests, and provider cleanup verification.
 
 ## Cost model
 
@@ -161,14 +185,14 @@ Real mode is local-only and also requires explicit `FLEET_PROVIDER=boat`, `BOAT_
 
 ## Honest limitations
 
-- The boat adapter has not yet been exercised against the live API in this checkout.
-- Real-provider recovery is single-process local recovery, not distributed coordination or hot-reload safety.
+- The boat adapter has not yet been exercised against the live API in this checkout. `npm run boat:smoke` is the gated one-machine harness for collecting that evidence after credentials exist locally.
+- Real-provider recovery is same-host single-process recovery. A local instance lock refuses a second real-mode process on the same machine, but this is not distributed coordination.
 - `GET /api/state` is unauthenticated and can expose demo machine IDs, job keys, and event metadata. Mutation actions accept one local operator token.
 - No multi-user authentication, tenant isolation, or production authorization model exists.
 - Cost and loss-avoidance values in the scale demo are modeled simulation values, not measured boat costs.
 - The UI and API are demonstration surfaces, not hardened production interfaces.
 - Create cancellation is not implemented.
-- No exactly-once infrastructure guarantee or production readiness is claimed.
+- Boat create retries use stable provider idempotency keys, but FleetGuard still does not claim end-to-end exactly-once infrastructure or production readiness.
 
 ## Documentation
 
@@ -182,7 +206,7 @@ Real mode is local-only and also requires explicit `FLEET_PROVIDER=boat`, `BOAT_
 app/                  Next.js app entry and API routes
 components/           Dashboard UI and fleet visualizations
 lib/fleet/            Orchestrator, providers, persistence, recovery, types
-scripts/              Terminal sail animation
+scripts/              Terminal sail, incident scenes, and gated boat smoke harness
 docs/                 Operations manual, demo narration, test plan, assets
 test/                 Provider contract, lifecycle, containment, and recovery tests
 ```

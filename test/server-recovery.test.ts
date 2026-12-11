@@ -13,6 +13,7 @@ test("server startup preserves restored real-provider state instead of resetting
     BOAT_API_KEY: process.env.BOAT_API_KEY,
     FLEET_OPERATOR_TOKEN: process.env.FLEET_OPERATOR_TOKEN,
     FLEET_RUN_ID: process.env.FLEET_RUN_ID,
+    NODE_ENV: process.env.NODE_ENV,
   };
   const directory = mkdtempSync(join(tmpdir(), "fleetguard-server-recovery-"));
   process.chdir(directory);
@@ -78,8 +79,9 @@ test("server startup preserves restored real-provider state instead of resetting
   process.env.BOAT_API_KEY = "test-key";
   process.env.FLEET_OPERATOR_TOKEN = "test-operator-token-16";
   process.env.FLEET_RUN_ID = "server-recovery-test";
+  (process.env as Record<string, string | undefined>).NODE_ENV = "production";
 
-  const globals = globalThis as { __fleetguard?: { stop(): void; wasRestored(): boolean; snapshot(): { machines: unknown[]; recovery: { restored: boolean } } }; __fleetguardVersion?: string };
+  const globals = globalThis as { __fleetguard?: { stop(): void; wasRestored(): boolean; snapshot(): { machines: unknown[]; recovery: { restored: boolean } } }; __fleetguardVersion?: string; __fleetguardProcessLock?: { release(): void } };
   delete globals.__fleetguard;
   delete globals.__fleetguardVersion;
 
@@ -87,6 +89,8 @@ test("server startup preserves restored real-provider state instead of resetting
     globals.__fleetguard?.stop();
     delete globals.__fleetguard;
     delete globals.__fleetguardVersion;
+    globals.__fleetguardProcessLock?.release();
+    delete globals.__fleetguardProcessLock;
     process.chdir(originalCwd);
     for (const [key, value] of Object.entries(originalEnv)) {
       if (value === undefined) delete process.env[key];

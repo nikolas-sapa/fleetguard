@@ -80,8 +80,8 @@ Complete every item before creating any real machine.
 - [ ] A human-approved cost ceiling has been written into the local test notes.
 - [ ] A rollback owner and test timestamp are recorded.
 - [ ] Mock-provider rehearsal of the same sequence has passed immediately before the real test.
-- [ ] Real mode runs under production `next start`, not hot-reloading `next dev`.
-- [ ] Exactly one FleetGuard real-mode process uses `.fleetguard/recovery.json`.
+- [x] Real mode is refused outside production `next start`; hot-reloading `next dev` cannot start the real provider path.
+- [x] Exactly one same-host FleetGuard real-mode process can own `.fleetguard/instance.lock` and `.fleetguard/recovery.json`.
 - [ ] The same explicit `FLEET_RUN_ID` remains unchanged until `verify_cleanup` passes.
 - [ ] The operator has reviewed the documented absence of create cancellation and accepts containment-through-inventory as the compensating control.
 
@@ -317,3 +317,19 @@ Evidence location:
 ```
 
 A pass means only this: the reviewed adapter completed a minimal authenticated lifecycle for at most two short-lived machines of the approved size, and cleanup was verified. It does not imply scale, cost efficiency, production readiness, or boat endorsement.
+
+
+## Gated CLI smoke harness
+
+After credentials exist locally and human review approves the remaining gates, the intended first live execution is:
+
+```bash
+cd /Users/nikolassapalidis/Developer/fleetguard
+export BOAT_API_KEY='set-locally-never-commit'
+export FLEET_RUN_ID="fleetguard-smoke-$(date +%Y%m%d-%H%M%S)"
+export FLEET_OPERATOR_TOKEN='set-a-local-token-at-least-16-chars'
+npm run boat:smoke
+```
+
+The harness performs read-only preflight, creates at most one small 120-second-TTL sandbox, requests explicit stop, waits for a terminal state, and verifies provider inventory cleanup. It does not run chaos, load, scale, or quota probing. A non-zero exit means live compatibility remains unproven.
+

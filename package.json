@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "boat:sail": "tsx scripts/boat-sail.ts"
+    "boat:sail": "tsx scripts/boat-sail.ts",
+    "boat:scenes": "tsx scripts/boat-scenes.ts",
+    "boat:smoke": "tsx scripts/boat-smoke.ts"
   },
   "engines": {
     "node": ">=20.9.0"

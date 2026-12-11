@@ -23,41 +23,28 @@ Boat provides the compute primitives. FleetGuard sits outside Boat and demonstra
 
 ## Architecture
 
-```text
-+---------------------+       POST /api/action       +----------------------+
-| Browser dashboard   | ---------------------------> | Next.js API routes   |
-| operator controls   | <--------------------------- | GET /api/state       |
-+---------------------+       FleetSnapshot JSON     +----------+-----------+
-                                                               |
-                                                               v
-                                                +-----------------------------+
-                                                | FleetOrchestrator           |
-                                                |                             |
-                                                | admission queue             |
-                                                | rolling start quota         |
-                                                | global + per-job caps       |
-                                                | TTL lifecycle               |
-                                                | runaway detector            |
-                                                | kill switch                 |
-                                                | state reconciliation model  |
-                                                | cost ledger + audit events  |
-                                                +-------------+---------------+
-                                                              |
-                                                SandboxProvider interface
-                                                              |
-                                +-----------------------------+-----------------------------+
-                                |                                                           |
-                                v                                                           v
-                  +---------------------------+                             +---------------------------+
-                  | MockProvider              |                             | BoatProvider              |
-                  | implemented, in-memory    |                             | implemented REST adapter  |
-                  | safe scale simulation     |                             | explicit opt-in wiring    |
-                  +---------------------------+                             | BOAT_API_KEY              |
-                                                                            | BOAT_API_BASE optional    |
-                                                                            +-------------+-------------+
-                                                                                          |
-                                                                                          v
-                                                                             Boat cloud sandboxes
+```mermaid
+flowchart LR
+  UI["Browser dashboard<br/>operator controls"]
+  API["Next.js API routes<br/>POST /api/action · GET /api/state"]
+  CORE["FleetOrchestrator<br/><br/>admission queue<br/>rolling start quota<br/>global + per-job caps<br/>TTL lifecycle<br/>runaway detector<br/>kill switch<br/>state reconciliation<br/>cost ledger + audit events"]
+  MOCK["MockProvider<br/>implemented in-memory<br/>safe scale simulation"]
+  BOAT["BoatProvider<br/>implemented REST adapter<br/>explicit opt-in wiring"]
+  CLOUD["Boat cloud sandboxes"]
+
+  UI -->|"POST /api/action"| API
+  API -->|"FleetSnapshot JSON"| UI
+  API --> CORE
+  CORE -->|"SandboxProvider interface"| MOCK
+  CORE -->|"SandboxProvider interface"| BOAT
+  BOAT --> CLOUD
+
+  classDef surface fill:#eef6ff,stroke:#7ab8ff,color:#071f5c;
+  classDef core fill:#061a44,stroke:#006bff,color:#ffffff;
+  classDef provider fill:#f5fbff,stroke:#8fc7ff,color:#071f5c;
+  class UI,API surface;
+  class CORE core;
+  class MOCK,BOAT,CLOUD provider;
 ```
 
 The provider boundary is deliberate. Fleet operations policy lives in the orchestrator; provider-specific create and stop calls belong behind `SandboxProvider`. The default checkout wires `MockProvider`. `BoatProvider` is implemented and can be enabled explicitly with `FLEET_PROVIDER=boat` plus credentials.

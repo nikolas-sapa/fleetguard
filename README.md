@@ -19,10 +19,7 @@
 </div>
 
 > [!NOTE]
-> Live proof: one small boat sandbox completed create → stop → terminal `archived` state → run-label cleanup verification. [Evidence](docs/evidence/2026-12-11-boat-smoke.md)
-
-> [!IMPORTANT]
-> Scale demonstrations are local by design. Live proof is intentionally limited to one respectful sandbox lifecycle; FleetGuard does not use boat infrastructure for chaos, load, scale, or quota testing.
+> **Proof boundary:** one small live boat sandbox completed create → stop → terminal `archived` state → cleanup verification. [Evidence](docs/evidence/2026-12-11-boat-smoke.md) Scale demonstrations run locally by design; FleetGuard does not use boat infrastructure for chaos, load, scale, or quota testing.
 
 ## The incident in one line
 

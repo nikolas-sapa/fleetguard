@@ -29,6 +29,11 @@ A broken CI loop requests **96 machines**. FleetGuard admits **7**, blocks **89 
 | ---: | ---: | ---: | --- |
 | 96 | 7 | 89 | mock-only, zero provider calls |
 
+<div align="center">
+  <img src="docs/assets/dashboard-incident.png" alt="FleetGuard dashboard after the contained incident: kill switch tripped, 96 requested, 7 admitted, 89 blocked, rogue machines stopped in the machine ocean, and the job queue marked killed." width="100%" />
+  <p><em>The dashboard after containment: kill switch tripped, admissions frozen, rogue machines stopped, every request accounted for.</em></p>
+</div>
+
 The real boat path is intentionally boring: one small VM, short TTL, explicit stop, terminal-state confirmation, and provider-side cleanup verification. No chaos, load, scale, or quota probing against boat.
 
 ## Why this exists

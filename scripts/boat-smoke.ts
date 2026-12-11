@@ -5,6 +5,9 @@ import { runReadOnlyPreflight, verifyRunCleanup } from "../lib/fleet/boat-safety
 const apiKey = process.env.BOAT_API_KEY ?? "";
 const runId = process.env.FLEET_RUN_ID ?? "";
 const ttlSeconds = 120;
+const verifyOnly = process.argv.includes("--verify-only");
+const sandboxArg = process.argv.find((arg) => arg.startsWith("--sandbox="));
+const verifySandboxId = sandboxArg ? sandboxArg.slice("--sandbox=".length) : undefined;
 
 function fail(message: string, code = 1): never {
   console.error(`boat smoke failed: ${message}`);
@@ -30,6 +33,33 @@ async function main() {
   console.log(`preflight: ${preflight.ok ? "pass" : "fail"}`);
   for (const check of preflight.checks) console.log(`  ${check.ok ? "ok" : "fail"} ${check.name}: ${check.detail}`);
   if (!preflight.ok) fail("read-only preflight did not pass", 2);
+
+  if (verifyOnly) {
+    let statusState: string | undefined;
+    let terminalFailure: string | undefined;
+    if (verifySandboxId) {
+      let status = await provider.status(verifySandboxId);
+      const stopDeadline = Date.now() + 90_000;
+      while (!terminal(status.state) && Date.now() < stopDeadline) {
+        await sleep(3_000);
+        status = await provider.status(verifySandboxId).catch(() => status);
+      }
+      statusState = status.state;
+      console.log(`verify-only sandbox ${verifySandboxId} state: ${status.state}`);
+      if (!terminal(status.state)) terminalFailure = `sandbox ${verifySandboxId} did not reach a terminal state within 90s`;
+    } else {
+      console.log("verify-only: no sandbox id supplied; checking run-label inventory only");
+    }
+    const cleanup = await verifyRunCleanup(provider, runId, 1);
+    console.log(`cleanup verification: ${cleanup.ok ? "pass" : "fail"} · ${cleanup.detail}`);
+    if (cleanup.unresolved.length > 0) {
+      for (const item of cleanup.unresolved) console.log(`  unresolved ${item.id}: ${item.state}`);
+    }
+    console.log(JSON.stringify({ startedAt, finishedAt: new Date().toISOString(), runId, sandboxId: verifySandboxId ?? null, state: statusState ?? null, cleanupOk: cleanup.ok, terminalFailure, verifyOnly: true }, null, 2));
+    if (!cleanup.ok) process.exitCode = 4;
+    else if (terminalFailure) process.exitCode = 3;
+    return;
+  }
 
   let externalId: string | undefined;
   let createAttempted = false;

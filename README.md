@@ -182,7 +182,13 @@ The gated smoke harness is:
 npm run boat:smoke
 ```
 
-It performs read-only preflight, creates one small sandbox with a 120-second TTL, explicitly stops it, waits for terminal state, verifies provider inventory cleanup, and prints redacted evidence. The full contract is in [docs/real-boat-test-plan.md](docs/real-boat-test-plan.md).
+It performs read-only preflight, creates one small sandbox with a 120-second TTL, explicitly stops it, waits for terminal state, verifies provider inventory cleanup, and prints redacted evidence. If a run is interrupted after creation, reuse the same run id and verify the existing sandbox instead of creating another one:
+
+```bash
+npm run boat:smoke -- --verify-only --sandbox=bx_your_sandbox_id
+```
+
+The full contract is in [docs/real-boat-test-plan.md](docs/real-boat-test-plan.md).
 
 ## Cost model
 
